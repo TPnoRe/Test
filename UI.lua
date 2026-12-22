@@ -2568,7 +2568,7 @@ end]]
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-	title.Text = "ElumiaUI"
+	title.Text = "Elumia"
 	title.TextColor3 = Color3.fromRGB(255, 255, 255)
 	title.TextSize = 19
 	title.TextTransparency = 0.05
@@ -2587,7 +2587,7 @@ end]]
 	gameTitle.FontFace = Font.new(assets.interFont, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 	gameTitle.Text = Settings.Title or ""
 	gameTitle.TextColor3 = ThemeEditor.white
-	gameTitle.TextSize = 12
+	gameTitle.TextSize = 11
 	gameTitle.TextTransparency = 0.28
 	gameTitle.TextTruncate = Enum.TextTruncate.AtEnd
 	gameTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -9811,7 +9811,7 @@ end
 function ElumiaUI:CreateWindow(opts)
 	opts = type(opts) == "table" and opts or {}
 	local rawWin = ElumiaUI:Window({
-		Title = tostring(opts.Title or "Elumia | Anime Adventures"),
+		Title = tostring(opts.Title or ("Anime Adventures • " .. tostring(opts.Subtitle or "v7.3.2"))),
 		Subtitle = tostring(opts.Subtitle or "v7.3.1"),
 		Size = opts.Size or UDim2.fromOffset(768, 500),
 		DragStyle = 2,
@@ -10186,7 +10186,7 @@ function ElumiaUI.BuildApp(ctx)
 	end
 
 	local Window = UI:CreateWindow({
-		Title = "Elumia | Anime Adventures",
+		Title = "Anime Adventures • " .. tostring(ctx.Version or "v7.3.2"),
 		Subtitle = tostring(ctx.Version or "v7.0.0"),
 		ToggleKey = (MiscService and MiscService.ToggleKeyName and Enum.KeyCode[MiscService.ToggleKeyName]) or Enum.KeyCode.RightShift,
 	})
