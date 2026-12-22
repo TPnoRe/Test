@@ -919,11 +919,19 @@ function ThemeEditor.gradient(object, startColor, endColor, enabled)
 	if gradient then gradient.Enabled = enabled end
 end
 
+local activeTweens = setmetatable({}, { __mode = "k" })
 function ThemeEditor.animate(state, object, info, properties)
+	local prev = activeTweens[object]
+	if prev then
+		activeTweens[object] = nil
+		pcall(prev.Cancel, prev)
+	end
 	if state.reduceMotion then
 		for property, value in pairs(properties) do object[property] = value end
 	else
-		Tween(object, info, properties):Play()
+		local tw = Tween(object, info, properties)
+		activeTweens[object] = tw
+		tw:Play()
 	end
 end
 
@@ -2512,9 +2520,23 @@ end]]
 	elumiasLogo.BorderSizePixel = 0
 	elumiasLogo.Size = UDim2.fromOffset(41, 41)
 	elumiasLogo.Image = appearance.iconAsset or ThemeEditor.defaultIcon
+	elumiasLogo.ImageTransparency = 1
 	elumiasLogo.ScaleType = Enum.ScaleType.Crop
 	appearance.headerIcon = elumiasLogo
 	elumiasLogo.LayoutOrder = 0
+
+	local elumiasLogoLabel = Instance.new("TextLabel")
+	elumiasLogoLabel.Name = "LogoLabel"
+	elumiasLogoLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	elumiasLogoLabel.Position = UDim2.fromScale(0.5, 0.5)
+	elumiasLogoLabel.Size = UDim2.fromScale(0.92, 0.92)
+	elumiasLogoLabel.BackgroundTransparency = 1
+	elumiasLogoLabel.Font = Enum.Font.GothamBold
+	elumiasLogoLabel.Text = "Elumias"
+	elumiasLogoLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	elumiasLogoLabel.TextSize = 10
+	elumiasLogoLabel.ZIndex = elumiasLogo.ZIndex + 1
+	elumiasLogoLabel.Parent = elumiasLogo
 
 	local elumiasLogoCorner = Instance.new("UICorner")
 	elumiasLogoCorner.CornerRadius = UDim.new(1, 0)
@@ -4153,8 +4175,8 @@ end]]
 					button.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = button
 					end
 
@@ -4320,26 +4342,35 @@ end]]
 						MainGUI.Parent = addonGuiParent
 					end
 
+					local togglerObj = row:FindFirstChild("Toggle", true)
 					local rowPadding = row:FindFirstChildOfClass("UIPadding")
-					if rowPadding then
-						rowPadding.PaddingRight = UDim.new(0, rowPadding.PaddingRight.Offset + 24)
-					else
-						rowPadding = Instance.new("UIPadding")
-						rowPadding.Name = "AddonPadding"
-						rowPadding.PaddingRight = UDim.new(0, 24)
-						rowPadding.Parent = row
-					end
-
 					local iconParent = row
-					if row:FindFirstChildOfClass("UIListLayout") then
-						local holder = Instance.new("Frame")
-						holder.Name = "AddonHolder"
-						holder.BackgroundTransparency = 1
-						holder.BorderSizePixel = 0
-						holder.Size = UDim2.new(1, 0, 0, 0)
-						holder.LayoutOrder = -1
-						holder.Parent = row
-						iconParent = holder
+					local iconPos
+
+					if togglerObj and togglerObj:IsA("GuiObject") and togglerObj.Parent then
+						iconParent = togglerObj.Parent
+						local switchW = (togglerObj.Size.X.Offset > 0) and togglerObj.Size.X.Offset or 40
+						iconPos = UDim2.new(1, -(switchW + 8), 0.5, 0)
+					else
+						if rowPadding then
+							rowPadding.PaddingRight = UDim.new(0, rowPadding.PaddingRight.Offset + 24)
+						else
+							rowPadding = Instance.new("UIPadding")
+							rowPadding.Name = "AddonPadding"
+							rowPadding.PaddingRight = UDim.new(0, 24)
+							rowPadding.Parent = row
+						end
+						if row:FindFirstChildOfClass("UIListLayout") then
+							local holder = Instance.new("Frame")
+							holder.Name = "AddonHolder"
+							holder.BackgroundTransparency = 1
+							holder.BorderSizePixel = 0
+							holder.Size = UDim2.new(1, 0, 0, 0)
+							holder.LayoutOrder = -1
+							holder.Parent = row
+							iconParent = holder
+						end
+						iconPos = UDim2.new(1, rowPadding.PaddingRight.Offset - 2, 0.5, 0)
 					end
 
 					local toggle2 = Instance.new("ImageButton")
@@ -4350,14 +4381,21 @@ end]]
 					toggle2.AnchorPoint = Vector2.new(1, 0.5)
 					toggle2.BackgroundTransparency = 1
 					toggle2.BorderSizePixel = 0
-					toggle2.Position = UDim2.new(1, rowPadding.PaddingRight.Offset - 2, 0.5, 0)
+					toggle2.Position = iconPos
 					toggle2.Size = UDim2.fromOffset(21, 18)
 					toggle2.Parent = iconParent
 					toggle2.ZIndex = 999
 
-					local MainFrame = Instance.new("Frame")
+					local MainFrame = Instance.new("ScrollingFrame")
 					MainFrame.Name = "AddonsFrame"
-					MainFrame.AutomaticSize = Enum.AutomaticSize.XY
+					MainFrame.AutomaticSize = Enum.AutomaticSize.None
+					MainFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+					MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+					MainFrame.ScrollingDirection = Enum.ScrollingDirection.Y
+					MainFrame.ScrollBarThickness = 4
+					MainFrame.ScrollBarImageColor3 = Color3.fromRGB(220, 220, 220)
+					MainFrame.ScrollBarImageTransparency = 0.45
+					MainFrame.ClipsDescendants = true
 					MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 					MainFrame.BackgroundTransparency = 0.2
 					MainFrame.BorderColor3 = Color3.fromRGB(0, 0, 0)
@@ -4404,37 +4442,66 @@ end]]
 					globalSettingsUIScale.Scale = 1e-07
 					globalSettingsUIScale.Parent = MainFrame
 
+					local addonOpen = false
 					local function updateFramePosition()
 						if not MainFrame.Parent then return end
 						local screenSize = MainGUI.AbsoluteSize
 						if not screenSize or screenSize.X <= 0 or screenSize.Y <= 0 then return end
-						local buttonPos = toggle2.AbsolutePosition
-						local buttonSize = toggle2.AbsoluteSize
-						local posX = (buttonPos.X + buttonSize.X) / screenSize.X
-						local posY = buttonPos.Y / screenSize.Y
-						local frameSize = MainFrame.AbsoluteSize
-						if frameSize.X > 0 then
-							posX = math.min(posX, math.max(0, 1 - frameSize.X / screenSize.X))
-						end
-						if frameSize.Y > 0 then
-							posY = math.min(posY, math.max(0, 1 - frameSize.Y / screenSize.Y))
-						end
-						MainFrame.Position = UDim2.new(posX, 0, posY, 0)
+						local uiScaleObj = MainGUI:FindFirstChildOfClass("UIScale")
+						local scaleVal = (uiScaleObj and uiScaleObj.Scale > 0) and uiScaleObj.Scale or 1
+						local viewW = screenSize.X / scaleVal
+						local viewH = screenSize.Y / scaleVal
+						local btnX = toggle2.AbsolutePosition.X / scaleVal
+						local btnY = toggle2.AbsolutePosition.Y / scaleVal
+						local btnW = toggle2.AbsoluteSize.X / scaleVal
+						local margin = 8
+						local posX = math.floor(btnX + btnW + 8)
+						local availW = math.floor(viewW - posX - margin)
+						local panelW = math.min(385, math.max(200, availW))
+						local padY = globalSettingsUIPadding.PaddingTop.Offset + globalSettingsUIPadding.PaddingBottom.Offset
+						local contentH = math.ceil((globalSettingsUIListLayout.AbsoluteContentSize.Y / scaleVal) + padY + 6)
+						local maxH = math.max(160, math.floor(viewH - 24))
+						local panelH = math.clamp(contentH, 60, maxH)
+						MainFrame.Size = UDim2.fromOffset(panelW, panelH)
+						local posY = math.clamp(btnY, margin, math.max(margin, viewH - panelH - margin))
+						MainFrame.Position = UDim2.fromOffset(posX, math.floor(posY))
 					end
+					baseUIScale.Changed:Connect(UIThread.callback(function()
+						if addonOpen then task.defer(updateFramePosition) end
+					end))
+					MainGUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(UIThread.callback(function()
+						if addonOpen then updateFramePosition() end
+					end))
+					globalSettingsUIListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(UIThread.callback(function()
+						if addonOpen then updateFramePosition() end
+					end))
 
+					local scrollParent = toggle2:FindFirstAncestorWhichIsA("ScrollingFrame")
 					local function isOutOfFrame()
+						local anc = toggle2
+						while anc and anc ~= base.Parent do
+							if anc:IsA("GuiObject") and not anc.Visible then
+								return true
+							end
+							anc = anc.Parent
+						end
 						if toggle2.AbsoluteSize.X <= 0 or toggle2.AbsoluteSize.Y <= 0 then return true end
 						local buttonPos = toggle2.AbsolutePosition
 						local buttonSize = toggle2.AbsoluteSize
-						local windowPos = base.AbsolutePosition
-						local windowSize = base.AbsoluteSize
-						return buttonPos.Y + buttonSize.Y < windowPos.Y
-							or buttonPos.Y > windowPos.Y + windowSize.Y
-							or buttonPos.X + buttonSize.X < windowPos.X
-							or buttonPos.X > windowPos.X + windowSize.X
+						local function outside(box)
+							if not box or not box:IsA("GuiObject") then return false end
+							local bp = box.AbsolutePosition
+							local bs = box.AbsoluteSize
+							return buttonPos.Y + buttonSize.Y <= bp.Y
+								or buttonPos.Y >= bp.Y + bs.Y
+								or buttonPos.X + buttonSize.X <= bp.X
+								or buttonPos.X >= bp.X + bs.X
+						end
+						if outside(base) then return true end
+						if scrollParent and outside(scrollParent) then return true end
+						return false
 					end
 
-					local addonOpen = false
 					local function setAddonOpen(open)
 						addonOpen = open == true
 						globalSettingsUIScale.Scale = addonOpen and 1 or 1e-07
@@ -4461,6 +4528,22 @@ end]]
 					base:GetPropertyChangedSignal("Visible"):Connect(UIThread.callback(function()
 						if not base.Visible and addonOpen then setAddonOpen(false) end
 					end))
+					do
+						local anc = toggle2
+						while anc and anc ~= base do
+							if anc:IsA("GuiObject") then
+								anc:GetPropertyChangedSignal("Visible"):Connect(UIThread.callback(function()
+									if addonOpen and isOutOfFrame() then
+										setAddonOpen(false)
+									end
+								end))
+							end
+							anc = anc.Parent
+						end
+					end
+					if scrollParent then
+						scrollParent:GetPropertyChangedSignal("CanvasPosition"):Connect(UIThread.callback(refreshAddonFrame))
+					end
 					toggle2.AncestryChanged:Connect(UIThread.callback(function()
 						if toggle2.Parent then return end
 						setAddonOpen(false)
@@ -4509,8 +4592,8 @@ end]]
 					toggle.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = toggle
 					end
 
@@ -4677,8 +4760,8 @@ end]]
 					slider.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = slider
 					end
 
@@ -4688,7 +4771,7 @@ end]]
 					sliderName.Text = SliderFunctions.Settings.Name
 					sliderName.RichText = true
 					sliderName.TextColor3 = Color3.fromRGB(255, 255, 255)
-					sliderName.TextSize = 13
+					sliderName.TextSize = 12
 					sliderName.TextTransparency = 0.12
 					sliderName.TextWrapped = true
 					sliderName.TextXAlignment = Enum.TextXAlignment.Left
@@ -4700,7 +4783,7 @@ end]]
 					sliderName.BorderColor3 = Color3.fromRGB(0, 0, 0)
 					sliderName.BorderSizePixel = 0
 					sliderName.Position = UDim2.fromScale(0, 0.5)
-					sliderName.Size = UDim2.new(0.45, 0, 0, 0)
+					sliderName.Size = UDim2.new(0.35, 0, 0, 0)
 					sliderName.Parent = slider
 
 					local sliderElements = Instance.new("Frame")
@@ -4723,9 +4806,41 @@ end]]
 					sliderValue.BackgroundTransparency = 0.95
 					sliderValue.BorderColor3 = Color3.fromRGB(0, 0, 0)
 					sliderValue.BorderSizePixel = 0
-					sliderValue.LayoutOrder = 1
+					local function makeStepBtn(name, labelText, layoutOrder)
+						local btn = Instance.new("TextButton")
+						btn.Name = name
+						btn.AutoButtonColor = true
+						btn.FontFace = Font.new(assets.interFont)
+						btn.Text = labelText
+						btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+						btn.TextSize = 13
+						btn.TextTransparency = 0.1
+						btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+						btn.BackgroundTransparency = 0.94
+						btn.BorderSizePixel = 0
+						btn.LayoutOrder = layoutOrder
+						btn.Size = UDim2.fromOffset(20, 22)
+
+						local c = Instance.new("UICorner")
+						c.CornerRadius = UDim.new(0, 4)
+						c.Parent = btn
+
+						local s = Instance.new("UIStroke")
+						s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+						s.Color = Color3.fromRGB(255, 255, 255)
+						s.Transparency = 0.9
+						s.Parent = btn
+
+						btn.Parent = sliderElements
+						ThemeEditor.bind(appearance, btn, "field")
+						return btn
+					end
+
+					local decBtn = makeStepBtn("SliderDec", "<", 1)
+
+					sliderValue.LayoutOrder = 2
 					sliderValue.Position = UDim2.fromScale(-0.0789, 0.171)
-					sliderValue.Size = UDim2.fromOffset(41, 21)
+					sliderValue.Size = UDim2.fromOffset(38, 22)
 					sliderValue.ClipsDescendants = true
 
 					local sliderValueUICorner = Instance.new("UICorner")
@@ -4748,10 +4863,28 @@ end]]
 
 					sliderValue.Parent = sliderElements
 					ThemeEditor.bind(appearance, sliderValue, "field")
+					do
+						local sanitizingNum = false
+						local allowNeg = (tonumber(Settings.Minimum) or 0) < 0
+						local allowDec = (tonumber(Settings.Precision) or 0) > 0
+						sliderValue:GetPropertyChangedSignal("Text"):Connect(function()
+							if sanitizingNum or not sliderValue:IsFocused() then return end
+							local raw = sliderValue.Text
+							local pat = allowNeg and (allowDec and "[^%d%.%-]" or "[^%d%-]") or (allowDec and "[^%d%.]" or "[^%d]")
+							local cleaned = string.gsub(raw, pat, "")
+							if cleaned ~= raw then
+								sanitizingNum = true
+								sliderValue.Text = cleaned
+								sanitizingNum = false
+							end
+						end)
+					end
+
+					local incBtn = makeStepBtn("SliderInc", ">", 3)
 
 					local sliderElementsUIListLayout = Instance.new("UIListLayout")
 					sliderElementsUIListLayout.Name = "SliderElementsUIListLayout"
-					sliderElementsUIListLayout.Padding = UDim.new(0, 12)
+					sliderElementsUIListLayout.Padding = UDim.new(0, 6)
 					sliderElementsUIListLayout.FillDirection = Enum.FillDirection.Horizontal
 					sliderElementsUIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 					sliderElementsUIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -4914,13 +5047,39 @@ end]]
 						end
 					end))
 
+					local function nudgeSlider(delta)
+						local step = tonumber(SliderFunctions.Settings.Increment)
+						if not step or step <= 0 then
+							local prec = tonumber(SliderFunctions.Settings.Precision) or 0
+							step = 10 ^ (-prec)
+						end
+						if not step or step <= 0 then step = 1 end
+						local minV = tonumber(SliderFunctions.Settings.Minimum) or 0
+						local maxV = tonumber(SliderFunctions.Settings.Maximum) or 100
+						local curV = tonumber(finalValue) or minV
+						local nextVal = math.clamp(curV + (delta * step), minV, maxV)
+						SetValue(nextVal)
+						if SliderFunctions.Settings.onInputComplete then
+							SliderFunctions.Settings.onInputComplete(finalValue)
+						end
+					end
+
+					decBtn.MouseButton1Click:Connect(UIThread.callback(function()
+						nudgeSlider(-1)
+					end))
+					incBtn.MouseButton1Click:Connect(UIThread.callback(function()
+						nudgeSlider(1)
+					end))
+
 					local function updateSliderBarSize()
 						local padding = sliderElementsUIListLayout.Padding.Offset
 						local sliderValueWidth = sliderValue.AbsoluteSize.X
+						local decW = decBtn.AbsoluteSize.X
+						local incW = incBtn.AbsoluteSize.X
 						local sliderNameWidth = sliderName.AbsoluteSize.X
 						local totalWidth = sliderElements.AbsoluteSize.X
 
-						local newBarWidth = math.max(1, math.round((totalWidth - padding - sliderValueWidth - sliderNameWidth - 20) / baseUIScale.Scale))
+						local newBarWidth = math.max(48, math.round((totalWidth - (padding * 3) - sliderValueWidth - decW - incW - sliderNameWidth - 10) / baseUIScale.Scale))
 						if sliderBar.Size.X.Offset ~= newBarWidth then
 							sliderBar.Size = UDim2.new(sliderBar.Size.X.Scale, newBarWidth, sliderBar.Size.Y.Scale, sliderBar.Size.Y.Offset)
 						end
@@ -4974,8 +5133,8 @@ end]]
 					input.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = input
 					end
 
@@ -5166,8 +5325,8 @@ end]]
 					keybind.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = keybind
 					end
 
@@ -5366,8 +5525,8 @@ end]]
 					dropdown.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = dropdown
 					end
 					dropdown.ClipsDescendants = true
@@ -5721,7 +5880,7 @@ end]]
 						local optionName = Instance.new("TextLabel")
 						optionName.Name = "OptionName"
 						optionName.FontFace = Font.new(assets.interFont)
-						optionName.Text = v
+						optionName.Text = (type(v) == "table") and tostring(v.Name or v.Title or v.Text or v.Label or v.Value or v[1] or "") or tostring(v)
 						optionName.RichText = true
 						optionName.TextColor3 = Color3.fromRGB(255, 255, 255)
 						optionName.TextSize = 13
@@ -6039,8 +6198,8 @@ end]]
 					colorpicker.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = colorpicker
 					end
 
@@ -7336,8 +7495,8 @@ end]]
 					header.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = header
 					end
 
@@ -7401,8 +7560,8 @@ end]]
 					label.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = label
 					end
 
@@ -7457,8 +7616,8 @@ end]]
 					subLabel.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = subLabel
 					end
 
@@ -7513,8 +7672,8 @@ end]]
 					paragraph.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = paragraph
 					end
 
@@ -7603,8 +7762,8 @@ end]]
 					divider.Parent = section
 					if isAddon then
 						local addonWidthConstraint = Instance.new("UISizeConstraint")
-						addonWidthConstraint.MinSize = Vector2.new(250, 0)
-						addonWidthConstraint.MaxSize = Vector2.new(250, 100000)
+						addonWidthConstraint.MinSize = Vector2.new(180, 0)
+						addonWidthConstraint.MaxSize = Vector2.new(340, 100000)
 						addonWidthConstraint.Parent = divider
 					end
 
@@ -8067,6 +8226,7 @@ end]]
 		local tg = WindowFunctions:TabGroup()
 		local settingsTab = tg:Tab({ Name = "UI Settings", Icon = "settings" })
 		settingsTabFunctions = settingsTab
+		WindowFunctions._settingsTab = settingsTab
 		appearance.settingsFallback = true
 
 		local themeSection = settingsTab:Section({ Name = "Appearance", Side = "Left", Collapsible = true })
@@ -8240,6 +8400,7 @@ end]]
 		})
 
 		local displaySection = settingsTab:Section({ Name = "Display", Side = "Right" })
+		WindowFunctions._settingsMainSection = displaySection
 		local automaticScaleText = string.format("%.2f", _appliedScale):gsub("0+$", ""):gsub("%.$", "")
 		displaySection:Input({
 			Name = "UI Scale",
@@ -9431,7 +9592,7 @@ end]]
 		end
 		compactGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 		compactGui.ResetOnSpawn = false
-		compactGui.DisplayOrder = 10000030
+		compactGui.DisplayOrder = 2147483647
 		pcall(function() compactGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling end)
 
 		local guiParent = elumiaUI.Parent
@@ -9469,10 +9630,24 @@ end]]
 		circleIcon.BackgroundTransparency = 1
 		circleIcon.ScaleType = Enum.ScaleType.Crop
 		circleIcon.Image = appearance.iconAsset or ThemeEditor.defaultIcon
+		circleIcon.Visible = false
 		circleIcon.ZIndex = circleToggle.ZIndex + 1
 		circleIcon.Parent = circleToggle
 		appearance.minimizedIcon = circleIcon
 		circleCorner:Clone().Parent = circleIcon
+
+		local circleLabel = Instance.new("TextLabel")
+		circleLabel.Name = "HubLabel"
+		circleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+		circleLabel.Position = UDim2.fromScale(0.5, 0.5)
+		circleLabel.Size = UDim2.fromScale(0.92, 0.92)
+		circleLabel.BackgroundTransparency = 1
+		circleLabel.Font = Enum.Font.GothamBold
+		circleLabel.Text = "Elumias"
+		circleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		circleLabel.TextSize = 11
+		circleLabel.ZIndex = circleToggle.ZIndex + 2
+		circleLabel.Parent = circleToggle
 
 		local circleStroke = Instance.new("UIStroke")
 		circleStroke.Name = "CircleStroke"
@@ -9517,6 +9692,13 @@ end]]
 			ThemeEditor.animate(appearance, circleIcon, TweenInfo.new(0.13), {Size = UDim2.fromScale(0.77, 0.77)})
 		end))
 		WindowFunctions.LogoToggleButton = circleToggle
+		local function syncCircleVisibility()
+			circleToggle.Visible = not (base and base.Visible)
+		end
+		syncCircleVisibility()
+		if base then
+			base:GetPropertyChangedSignal("Visible"):Connect(UIThread.callback(syncCircleVisibility))
+		end
 
 		local compactBar = ThemeEditor.frame(compactGui, "Watermark", 9)
 		compactBar.Position = UDim2.fromOffset(14, 12)
@@ -9639,7 +9821,7 @@ function ElumiaUI:CreateWindow(opts)
 		AcrylicBlur = true,
 		DisableAutoExecute = true,
 		DisableAutoRejoin = true,
-		OwnerAttribute = "AA_Hub_Owner",
+		OwnerAttribute = "AA_Test_Owner",
 	})
 	ElumiaUI._ActiveWindow = rawWin
 
@@ -9666,7 +9848,15 @@ function ElumiaUI:CreateWindow(opts)
 			function ctrl:SetVisible(v)
 				if rawCtrl and type(rawCtrl.SetVisible) == "function" then
 					pcall(rawCtrl.SetVisible, rawCtrl, v == true)
+				elseif rawCtrl and type(rawCtrl.SetVisibility) == "function" then
+					pcall(rawCtrl.SetVisibility, rawCtrl, v == true)
 				end
+			end
+			function ctrl:CreateAddon()
+				if rawCtrl and type(rawCtrl.CreateAddon) == "function" then
+					return rawCtrl:CreateAddon()
+				end
+				return nil
 			end
 			if kind == "Toggle" then
 				function ctrl:Set(v)
@@ -9683,10 +9873,23 @@ function ElumiaUI:CreateWindow(opts)
 					if rawCtrl and type(rawCtrl.UpdateSelection) == "function" then pcall(rawCtrl.UpdateSelection, rawCtrl, v) end
 				end
 				ctrl.SetValue = ctrl.Set
-				function ctrl:SetValues(list)
+				function ctrl:SetValues(list, newDefault)
 					if type(list) ~= "table" then return end
+					local normalized = {}
+					for _, item in ipairs(list) do
+						if type(item) == "string" then
+							table.insert(normalized, item)
+						elseif type(item) == "table" then
+							table.insert(normalized, tostring(item.Name or item.Title or item.Text or item.Label or item.Value or item[1] or ""))
+						else
+							table.insert(normalized, tostring(item))
+						end
+					end
 					if rawCtrl and type(rawCtrl.ClearOptions) == "function" then pcall(rawCtrl.ClearOptions, rawCtrl) end
-					if rawCtrl and type(rawCtrl.InsertOptions) == "function" then pcall(rawCtrl.InsertOptions, rawCtrl, list) end
+					if rawCtrl and type(rawCtrl.InsertOptions) == "function" then pcall(rawCtrl.InsertOptions, rawCtrl, normalized) end
+					if newDefault ~= nil and rawCtrl and type(rawCtrl.UpdateSelection) == "function" then
+						pcall(rawCtrl.UpdateSelection, rawCtrl, newDefault)
+					end
 				end
 				ctrl.SetOptions = ctrl.SetValues
 				ctrl.Refresh = ctrl.SetValues
@@ -9698,7 +9901,12 @@ function ElumiaUI:CreateWindow(opts)
 				ctrl.SetText = ctrl.Set
 			elseif kind == "Paragraph" then
 				function ctrl:Set(title, body)
-					if body ~= nil then
+					if type(title) == "table" then
+						local t = title.Title or title.Header
+						local b = title.Content or title.Body
+						if t ~= nil and rawCtrl and type(rawCtrl.UpdateHeader) == "function" then pcall(rawCtrl.UpdateHeader, rawCtrl, tostring(t)) end
+						if b ~= nil and rawCtrl and type(rawCtrl.UpdateBody) == "function" then pcall(rawCtrl.UpdateBody, rawCtrl, tostring(b)) end
+					elseif body ~= nil then
 						if rawCtrl and type(rawCtrl.UpdateHeader) == "function" then pcall(rawCtrl.UpdateHeader, rawCtrl, tostring(title or "")) end
 						if rawCtrl and type(rawCtrl.UpdateBody) == "function" then pcall(rawCtrl.UpdateBody, rawCtrl, tostring(body or "")) end
 					elseif title ~= nil then
@@ -9756,7 +9964,17 @@ function ElumiaUI:CreateWindow(opts)
 
 		function sec:AddDropdown(o)
 			o = type(o) == "table" and o or {}
-			local options = o.Options or o.Values or {}
+			local rawOptions = o.Options or o.Values or {}
+			local options = {}
+			for _, item in ipairs(rawOptions) do
+				if type(item) == "string" then
+					table.insert(options, item)
+				elseif type(item) == "table" then
+					table.insert(options, tostring(item.Name or item.Title or item.Text or item.Label or item.Value or item[1] or ""))
+				else
+					table.insert(options, tostring(item))
+				end
+			end
 			local raw = rawSection:Dropdown({
 				Name = tostring(o.Title or o.Name or "Dropdown"),
 				Description = o.Description,
@@ -9830,10 +10048,14 @@ function ElumiaUI:CreateWindow(opts)
 			local col = {}
 			function col:AddSection(so)
 				so = type(so) == "table" and so or {}
+				local headerText = tostring(so.Title or so.Name or "Section")
 				local rawSec = rawTab:Section({
 					Side = so.Side or side,
-					Header = tostring(so.Title or so.Name or "Section"),
+					Header = headerText,
 				})
+				if headerText ~= "" and rawSec and type(rawSec.Header) == "function" then
+					pcall(rawSec.Header, rawSec, { Name = headerText })
+				end
 				return makeSectionWrapper(rawSec, side)
 			end
 			return col
@@ -9841,16 +10063,65 @@ function ElumiaUI:CreateWindow(opts)
 		function tab:AddSection(so)
 			so = type(so) == "table" and so or {}
 			local side = so.Side or "Left"
+			local headerText = tostring(so.Title or so.Name or "Section")
 			local rawSec = rawTab:Section({
 				Side = side,
-				Header = tostring(so.Title or so.Name or "Section"),
+				Header = headerText,
 			})
+			if headerText ~= "" and rawSec and type(rawSec.Header) == "function" then
+				pcall(rawSec.Header, rawSec, { Name = headerText })
+			end
 			return makeSectionWrapper(rawSec, side)
 		end
 		function tab:AddTwoColumns()
 			return makeColumn("Left"), makeColumn("Right")
 		end
 		return tab
+	end
+
+	function win:GetSettingsTab()
+		local rawTab = rawWin and rawWin._settingsTab
+		if not rawTab then return nil end
+		local tab = { _raw = rawTab }
+		local function makeColumn(side)
+			local col = {}
+			function col:AddSection(so)
+				so = type(so) == "table" and so or {}
+				local headerText = tostring(so.Title or so.Name or "Section")
+				local rawSec = rawTab:Section({
+					Side = so.Side or side,
+					Header = headerText,
+				})
+				if headerText ~= "" and rawSec and type(rawSec.Header) == "function" then
+					pcall(rawSec.Header, rawSec, { Name = headerText })
+				end
+				return makeSectionWrapper(rawSec, side)
+			end
+			return col
+		end
+		function tab:AddSection(so)
+			so = type(so) == "table" and so or {}
+			local side = so.Side or "Right"
+			local headerText = tostring(so.Title or so.Name or "Section")
+			local rawSec = rawTab:Section({
+				Side = side,
+				Header = headerText,
+			})
+			if headerText ~= "" and rawSec and type(rawSec.Header) == "function" then
+				pcall(rawSec.Header, rawSec, { Name = headerText })
+			end
+			return makeSectionWrapper(rawSec, side)
+		end
+		function tab:AddTwoColumns()
+			return makeColumn("Left"), makeColumn("Right")
+		end
+		return tab
+	end
+
+	function win:GetSettingsMainSection()
+		local rawSec = rawWin and rawWin._settingsMainSection
+		if not rawSec then return nil end
+		return makeSectionWrapper(rawSec, "Right")
 	end
 
 	function win:SetVisible(vis)
@@ -9899,6 +10170,7 @@ function ElumiaUI.BuildApp(ctx)
 	local MiscService = ctx.MiscService
 	local SummonService = ctx.SummonService
 	local LobbyService = ctx.LobbyService
+	local SummerShopService = ctx.SummerShopService
 	local LobbyUiRefs = ctx.LobbyUiRefs
 	local AutoPlayVisuals = ctx.AutoPlayVisuals
 	local MacroService = ctx.MacroService
@@ -9938,6 +10210,7 @@ function ElumiaUI.BuildApp(ctx)
 	local cardsSkillsTab = Window:AddTab({ Title = "Cards & Skills" })
 	local dungeonTab = Window:AddTab({ Title = "Dungeon" })
 	local unitSlotsTab = Window:AddTab({ Title = "Unit Slots" })
+	local shopTab = Window:AddTab({ Title = "Shop" })
 
 	-- 1A. Auto Play Tab
 	do
@@ -9949,17 +10222,32 @@ function ElumiaUI.BuildApp(ctx)
 
 		local secPost = apLeft:AddSection({ Title = "หลังจบด่าน (Post-Match)", LayoutOrder = 3 })
 		local POST_MATCH_OPTS = { "None", "Next", "Replay", "Back to Lobby" }
-		for i = 1, 3 do
-			local idx = i
-			secPost:AddDropdown({
-				Title = "ลำดับที่ " .. tostring(idx),
-				Options = POST_MATCH_OPTS,
-				Default = ap.PostMatchOrder[idx] or "None",
-				Callback = function(v)
-					ap.PostMatchOrder[idx] = tostring(v)
-					ConfigStore.MarkDirty()
-				end,
-			})
+		local postMatchToggleApi = secPost:AddToggle({
+			Title = "หลังจบด่านอัตโนมัติ (Post-Match)",
+			Description = "ตั้งค่าลำดับการทำงานหลังจบด่านใน Add-on (กดเฟืองหน้าสวิตช์)",
+			Default = (ap.PostMatchEnabled == true),
+			Callback = function(v)
+				ap.PostMatchEnabled = (v == true)
+				ConfigStore.MarkDirty()
+			end,
+		})
+		do
+			local postAddon = postMatchToggleApi and postMatchToggleApi:CreateAddon()
+			if postAddon and type(postAddon.Dropdown) == "function" then
+				for i = 1, 3 do
+					local idx = i
+					postAddon:Dropdown({
+						Name = "ลำดับที่ " .. tostring(idx),
+						Options = POST_MATCH_OPTS,
+						Default = ap.PostMatchOrder[idx] or "None",
+						IgnoreConfig = true,
+						Callback = function(v)
+							ap.PostMatchOrder[idx] = tostring(v)
+							ConfigStore.MarkDirty()
+						end,
+					})
+				end
+			end
 		end
 
 		local secPlace = apLeft:AddSection({ Title = "Auto Place", LayoutOrder = 1 })
@@ -11354,7 +11642,7 @@ function ElumiaUI.BuildApp(ctx)
 						refs.rankLbl.Text = "#" .. tostring(posIdx)
 						refs.upBtn.BackgroundColor3 = (posIdx > 1) and Color3.fromRGB(52, 58, 82) or Color3.fromRGB(34, 38, 52)
 						refs.downBtn.BackgroundColor3 = (posIdx < #ord) and Color3.fromRGB(52, 58, 82) or Color3.fromRGB(34, 38, 52)
-						local curM = (c.Mode == "Zone" or c.Mode == "Custom") and c.Mode or "Auto"
+						local curM = (c.Mode == "Funnel" or c.Mode == "Zone" or c.Mode == "Custom") and c.Mode or "Auto"
 						refs.modeBtn.Text = curM
 						if curM == "Custom" then
 							refs.modeBtn.BackgroundColor3 = Color3.fromRGB(180, 83, 9)
@@ -11386,7 +11674,8 @@ function ElumiaUI.BuildApp(ctx)
 			refreshDefenseMarkers()
 		end
 
-		secPlace:AddToggle({
+		local autoPlaceTog, autoUpgradeTog
+		autoPlaceTog = secPlace:AddToggle({
 			Title = "Auto Place (วางอัตโนมัติ)",
 			Default = ap.AutoPlace == true,
 			Callback = function(v)
@@ -11405,32 +11694,80 @@ function ElumiaUI.BuildApp(ctx)
 			end,
 		})
 
-		local secStadium = apLeft:AddSection({ Title = "Heaven's Stadium (Shop & Defense)", LayoutOrder = 4 })
-		secStadium:AddToggle({
+		local shopLeft, shopRight = shopTab:AddTwoColumns()
+		local secStadium = shopLeft:AddSection({ Title = "Heaven's Stadium (Shop & Defense)", LayoutOrder = 1 })
+		local stadiumShopToggleApi = secStadium:AddToggle({
 			Title = "Auto Stadium Shop (ซื้อของในร้านอัตโนมัติ)",
-			Description = "ใช้ Tickets ซื้อเฉพาะไอเทมที่ติ๊กไว้ในหน้าต่างตั้งค่า Stadium Shop ตามช่วงเวลาที่เลือก (ก่อน Vote Start และ/หรือหลังจบแมตช์ก่อนกด Next) จนกว่าจะตันหรือตั๋วไม่พอ",
+			Description = "ใช้ Tickets ซื้อเฉพาะไอเทมที่ติ๊กไว้ใน Add-on (กดเฟืองหน้าสวิตช์)",
 			Default = State.LobbyState.AutoStadiumShop == true,
 			Callback = function(v)
 				State.LobbyState.AutoStadiumShop = (v == true)
 				ConfigStore.MarkDirty()
 			end,
 		})
-
-		secStadium:AddButton({
-			Title = "ตั้งค่า Stadium Shop (เปิดหน้าต่างเลือกไอเทม)",
-			Description = "เลือกไอเทมที่ต้องการซื้อ โชว์ Lv/ราคา Tickets ปัจจุบัน และเลือกช่วงเวลาซื้อ (ก่อน Vote Start / หลังจบแมตช์ก่อน Next)",
-			Callback = function()
-				if stadiumShopPopupGui then
-					closeStadiumShopPopup()
-				else
-					openStadiumShopPopup()
+		do
+			local shopAddon = stadiumShopToggleApi and stadiumShopToggleApi:CreateAddon()
+			if shopAddon and type(shopAddon.Dropdown) == "function" then
+				local SHOP_TIMINGS = { "BeforeVote", "AfterMatch", "Both" }
+				shopAddon:Dropdown({
+					Name = "ช่วงเวลาซื้อ",
+					Options = SHOP_TIMINGS,
+					Default = tostring(State.LobbyState.StadiumShopTiming or "BeforeVote"),
+					IgnoreConfig = true,
+					Callback = function(v)
+						State.LobbyState.StadiumShopTiming = tostring(v or "BeforeVote")
+						ConfigStore.MarkDirty()
+					end,
+				})
+				local shopItemsList = {
+					{ id = "arena_wall", name = "Wall" },
+					{ id = "arena_barricade", name = "Crusader Decoy" },
+					{ id = "arena_mine", name = "Pumpkin Mine" },
+					{ id = "arena_air_cannon", name = "Air Cannon" },
+					{ id = "arena_lighthouse", name = "Lighthouse" },
+					{ id = "arena_gum_cannon", name = "Gum Cannon" },
+					{ id = "arena_max_health", name = "Max Health" },
+				}
+				if type(State.LobbyState.StadiumShopItems) ~= "table" then
+					State.LobbyState.StadiumShopItems = {}
 				end
-			end,
-		})
+				local shopNames = {}
+				local shopNameToId = {}
+				local defaultSelected = {}
+				for _, item in ipairs(shopItemsList) do
+					table.insert(shopNames, item.name)
+					shopNameToId[item.name] = item.id
+					if State.LobbyState.StadiumShopItems[item.id] == true then
+						table.insert(defaultSelected, item.name)
+					end
+				end
+				shopAddon:Dropdown({
+					Name = "ไอเทมที่จะซื้อ",
+					Options = shopNames,
+					Default = defaultSelected,
+					Multi = true,
+					IgnoreConfig = true,
+					Callback = function(selected)
+						local newMap = {}
+						if type(selected) == "table" then
+							for k, v in pairs(selected) do
+								if v == true and type(k) == "string" and shopNameToId[k] then
+									newMap[shopNameToId[k]] = true
+								elseif type(v) == "string" and shopNameToId[v] then
+									newMap[shopNameToId[v]] = true
+								end
+							end
+						end
+						State.LobbyState.StadiumShopItems = newMap
+						ConfigStore.MarkDirty()
+					end,
+				})
+			end
+		end
 
 		autoDefenseToggleApi = secStadium:AddToggle({
 			Title = "Auto Defense (วาง Defense อัตโนมัติ)",
-			Description = "วาง Defense ใน Heaven's Stadium ตามจำนวน/จุดที่ตั้งไว้ในหน้าต่างตั้งค่า Defense (0 = ไม่วาง)",
+			Description = "วาง Defense ใน Heaven's Stadium ตามค่าที่ตั้งใน Add-on (กดเฟืองหน้าสวิตช์)",
 			Default = State.LobbyState.AutoDefenses == true,
 			Callback = function(v)
 				State.LobbyState.AutoDefenses = (v == true)
@@ -11438,35 +11775,380 @@ function ElumiaUI.BuildApp(ctx)
 				if refreshDefensePopup then refreshDefensePopup() end
 			end,
 		})
-
-		secStadium:AddButton({
-			Title = "ตั้งค่า Defense (เปิดหน้าต่างวาง Defense)",
-			Description = "ตั้งจำนวนที่จะวางต่อชนิด, % เลน และจิ้มจุดวางเองของ Wall/Barricade/Mine/Air Cannon/Gum Cannon/Lighthouse",
-			Callback = function()
-				if defensePopupGui then
-					closeDefensePopup()
-				else
-					openDefensePopup()
+		do
+			local defAddon = autoDefenseToggleApi and autoDefenseToggleApi:CreateAddon()
+			if defAddon and type(defAddon.Dropdown) == "function" then
+				local defNameToId = {}
+				local defNames = {}
+				for _, item in ipairs(DEFENSE_UI_ITEMS) do
+					table.insert(defNames, item.name)
+					defNameToId[item.name] = item.id
 				end
-			end,
-		})
+				local selDefId = DEFENSE_UI_ITEMS[1].id
+				local syncingDefUi = false
+				local defSummaryPara, defModeDd, defCountSl, defZoneSl, defClearBtn
 
-		secStadium:AddDropdown({
-			Title = "Boosts (Extra Rewards) อัตโนมัติ",
-			Description = "หน้าต่างใช้ Boosts ก่อนเริ่มรัน: เลือกให้กดใช้ทุกครั้ง (ตามจำนวนสไลเดอร์ของเกม) / ไม่ใช้ทุกครั้ง / ถามเองไม่จัดการ",
-			Options = { "ถามเอง (ไม่จัดการ)", "ใช้ Boosts ทุกครั้ง", "ไม่ใช้ทุกครั้ง" },
-			Default = (State.LobbyState.BoostMode == "Use" and "ใช้ Boosts ทุกครั้ง") or (State.LobbyState.BoostMode == "Skip" and "ไม่ใช้ทุกครั้ง") or "ถามเอง (ไม่จัดการ)",
+				local function formatDefSummary()
+					local lines = {}
+					for _, item in ipairs(DEFENSE_UI_ITEMS) do
+						local c = defUiCfg(item.id)
+						local cnt = tonumber(c.Count) or 0
+						if cnt > 0 then
+							local m = (c.Mode == "Funnel" or c.Mode == "Zone" or c.Mode == "Custom") and c.Mode or "Auto"
+							local extra = (m == "Zone") and (" " .. tostring(math.floor(tonumber(c.ZonePct) or 50)) .. "%")
+								or ((m == "Custom") and (" " .. tostring(#c.Spots) .. " จุด") or "")
+							table.insert(lines, string.format("• %s: x%d (%s%s)", item.name, cnt, m, extra))
+						end
+					end
+					if #lines == 0 then
+						return "ยังไม่ได้ตั้งจำนวนวาง Defense"
+					end
+					return table.concat(lines, "\n")
+				end
+
+				local function syncDefControls()
+					local c = defUiCfg(selDefId)
+					local m = (c.Mode == "Funnel" or c.Mode == "Zone" or c.Mode == "Custom") and c.Mode or "Auto"
+					syncingDefUi = true
+					pcall(function()
+						if defModeDd and type(defModeDd.UpdateSelection) == "function" then defModeDd:UpdateSelection(m) end
+						if defCountSl and type(defCountSl.UpdateValue) == "function" then defCountSl:UpdateValue(tonumber(c.Count) or 0) end
+						if defZoneSl then
+							if type(defZoneSl.SetVisibility) == "function" then defZoneSl:SetVisibility(m == "Zone") end
+							if type(defZoneSl.UpdateValue) == "function" then defZoneSl:UpdateValue(tonumber(c.ZonePct) or 50) end
+						end
+						if defClearBtn and type(defClearBtn.SetVisibility) == "function" then
+							defClearBtn:SetVisibility(m == "Custom")
+						end
+						if defSummaryPara and type(defSummaryPara.UpdateBody) == "function" then
+							defSummaryPara:UpdateBody(formatDefSummary())
+						end
+					end)
+					syncingDefUi = false
+				end
+
+				if type(defAddon.Paragraph) == "function" then
+					defSummaryPara = defAddon:Paragraph({
+						Header = "สรุปการวาง Defense",
+						Body = formatDefSummary(),
+					})
+				end
+				defAddon:Dropdown({
+					Name = "เลือก Defense",
+					Options = defNames,
+					Default = defNames[1],
+					IgnoreConfig = true,
+					Callback = function(v)
+						selDefId = defNameToId[tostring(v)] or DEFENSE_UI_ITEMS[1].id
+						syncDefControls()
+					end,
+				})
+				defModeDd = defAddon:Dropdown({
+					Name = "โหมดวาง",
+					Options = { "Auto", "Funnel", "Zone", "Custom" },
+					Default = "Auto",
+					IgnoreConfig = true,
+					Callback = function(v)
+						if syncingDefUi then return end
+						local c = defUiCfg(selDefId)
+						c.Mode = tostring(v or "Auto")
+						ConfigStore.MarkDirty()
+						syncDefControls()
+					end,
+				})
+				if type(defAddon.Slider) == "function" then
+					defCountSl = defAddon:Slider({
+						Name = "จำนวนที่วาง",
+						Default = 0,
+						Minimum = 0,
+						Maximum = 10,
+						Precision = 0,
+						IgnoreConfig = true,
+						Callback = function(v)
+							if syncingDefUi then return end
+							local c = defUiCfg(selDefId)
+							c.Count = math.clamp(math.floor((tonumber(v) or 0) + 0.5), 0, 10)
+							ConfigStore.MarkDirty()
+							if defSummaryPara and type(defSummaryPara.UpdateBody) == "function" then
+								pcall(defSummaryPara.UpdateBody, defSummaryPara, formatDefSummary())
+							end
+						end,
+					})
+					defZoneSl = defAddon:Slider({
+						Name = "ระยะ Zone %",
+						Default = 50,
+						Minimum = 0,
+						Maximum = 100,
+						Precision = 0,
+						IgnoreConfig = true,
+						Callback = function(v)
+							if syncingDefUi then return end
+							local c = defUiCfg(selDefId)
+							c.ZonePct = math.clamp(math.floor((tonumber(v) or 50) + 0.5), 0, 100)
+							ConfigStore.MarkDirty()
+							if defSummaryPara and type(defSummaryPara.UpdateBody) == "function" then
+								pcall(defSummaryPara.UpdateBody, defSummaryPara, formatDefSummary())
+							end
+						end,
+					})
+				end
+				if type(defAddon.Button) == "function" then
+					defClearBtn = defAddon:Button({
+						Name = "ล้างจุด Custom",
+						Callback = function()
+							local c = defUiCfg(selDefId)
+							c.Spots = {}
+							ConfigStore.MarkDirty()
+							syncDefControls()
+						end,
+					})
+				end
+				if type(defAddon.Divider) == "function" then defAddon:Divider() end
+				defAddon:Dropdown({
+					Name = "Boosts (Extra Rewards) อัตโนมัติ",
+					Description = "หน้าต่างใช้ Boosts ก่อนเริ่มรัน: เลือกให้กดใช้ทุกครั้ง / ไม่ใช้ทุกครั้ง / ถามเองไม่จัดการ",
+					Options = { "ถามเอง (ไม่จัดการ)", "ใช้ Boosts ทุกครั้ง", "ไม่ใช้ทุกครั้ง" },
+					Default = (State.LobbyState.BoostMode == "Use" and "ใช้ Boosts ทุกครั้ง") or (State.LobbyState.BoostMode == "Skip" and "ไม่ใช้ทุกครั้ง") or "ถามเอง (ไม่จัดการ)",
+					IgnoreConfig = true,
+					Callback = function(v)
+						if v == "ใช้ Boosts ทุกครั้ง" then
+							State.LobbyState.BoostMode = "Use"
+						elseif v == "ไม่ใช้ทุกครั้ง" then
+							State.LobbyState.BoostMode = "Skip"
+						else
+							State.LobbyState.BoostMode = "Manual"
+						end
+						ConfigStore.MarkDirty()
+					end,
+				})
+				syncDefControls()
+			end
+		end
+
+		local secSummerShop = shopRight:AddSection({ Title = "Summer Event Shop", LayoutOrder = 1 })
+		local summerRefreshFn = nil
+		local summerShopToggleApi = secSummerShop:AddToggle({
+			Title = "Auto Summer Shop (ซื้อของร้านค้าอีเว้น Summer)",
+			Description = "ซื้อ Trait Reroll / ของจาก Traveling Merchant (Summer) และ Summer Market (ตั้งค่าที่เฟืองหน้าสวิตช์)",
+			Default = State.LobbyState.AutoSummerShop == true,
 			Callback = function(v)
-				if v == "ใช้ Boosts ทุกครั้ง" then
-					State.LobbyState.BoostMode = "Use"
-				elseif v == "ไม่ใช้ทุกครั้ง" then
-					State.LobbyState.BoostMode = "Skip"
-				else
-					State.LobbyState.BoostMode = "Manual"
-				end
+				State.LobbyState.AutoSummerShop = (v == true)
 				ConfigStore.MarkDirty()
+				if v == true and SummerShopService and type(SummerShopService.BuySelectedOnce) == "function" then
+					task.spawn(function()
+						pcall(SummerShopService.BuySelectedOnce)
+						if summerRefreshFn then pcall(summerRefreshFn) end
+					end)
+				end
 			end,
 		})
+		do
+			local sumAddon = summerShopToggleApi and summerShopToggleApi:CreateAddon()
+			if sumAddon and type(sumAddon.Dropdown) == "function" then
+				local statusPara
+				local merchDd
+				local merchLabelToKey = {}
+				local lastMerchSig = ""
+
+				local function getSummaryText()
+					if SummerShopService and type(SummerShopService.GetStatusSummary) == "function" then
+						local ok, txt = pcall(SummerShopService.GetStatusSummary)
+						if ok and type(txt) == "string" then
+							return txt
+						end
+					end
+					return "ไม่พบ SummerShopService"
+				end
+				local function refreshStatusPara()
+					if statusPara and type(statusPara.UpdateBody) == "function" then
+						pcall(statusPara.UpdateBody, statusPara, getSummaryText())
+					end
+				end
+
+				local function buildMerchantOptions()
+					local opts = {}
+					local defSel = {}
+					table.clear(merchLabelToKey)
+					if type(State.LobbyState.SummerMerchantItems) ~= "table" then
+						State.LobbyState.SummerMerchantItems = {}
+					end
+					local merchCat = {}
+					if SummerShopService and type(SummerShopService.GetMerchantCatalog) == "function" then
+						local okM, resM = pcall(SummerShopService.GetMerchantCatalog)
+						if okM and type(resM) == "table" then
+							merchCat = resM
+						end
+					end
+					if #merchCat == 0 then
+						table.insert(opts, "(รอข้อมูลร้านอัตโนมัติใน Lobby)")
+					else
+						for _, entry in ipairs(merchCat) do
+							local label = string.format("%s (%d %s | เหลือ %s)", tostring(entry.name), tonumber(entry.costAmount) or 0, tostring(entry.costId or ""), tostring(entry.remaining))
+							table.insert(opts, label)
+							merchLabelToKey[label] = entry.key
+							if State.LobbyState.SummerMerchantItems[entry.key] == true then
+								table.insert(defSel, label)
+							end
+						end
+					end
+					return opts, defSel
+				end
+
+				local function refreshAllUi()
+					local newOpts, newDef = buildMerchantOptions()
+					local sig = table.concat(newOpts, "\x1f")
+					if merchDd and sig ~= lastMerchSig then
+						lastMerchSig = sig
+						if type(merchDd.SetValues) == "function" then
+							pcall(merchDd.SetValues, merchDd, newOpts, newDef)
+						elseif type(merchDd.UpdateOptions) == "function" then
+							pcall(merchDd.UpdateOptions, merchDd, newOpts)
+						end
+					end
+					refreshStatusPara()
+				end
+				summerRefreshFn = refreshAllUi
+
+				if type(sumAddon.Paragraph) == "function" then
+					statusPara = sumAddon:Paragraph({
+						Header = "สถานะร้านค้า Summer",
+						Body = getSummaryText(),
+					})
+				end
+
+				local initMerchOpts, initMerchDef = buildMerchantOptions()
+				lastMerchSig = table.concat(initMerchOpts, "\x1f")
+				merchDd = sumAddon:Dropdown({
+					Name = "เลือกไอเทม Traveling Merchant (Summer)",
+					Options = initMerchOpts,
+					Default = initMerchDef,
+					Multi = true,
+					IgnoreConfig = true,
+					Callback = function(selected)
+						local newMap = {}
+						if type(selected) == "table" then
+							for k, v in pairs(selected) do
+								if v == true and type(k) == "string" and merchLabelToKey[k] then
+									newMap[merchLabelToKey[k]] = true
+								elseif type(v) == "string" and merchLabelToKey[v] then
+									newMap[merchLabelToKey[v]] = true
+								end
+							end
+						end
+						State.LobbyState.SummerMerchantItems = newMap
+						ConfigStore.MarkDirty()
+						refreshStatusPara()
+					end,
+				})
+
+				local catalog = {}
+				if SummerShopService and type(SummerShopService.GetCatalog) == "function" then
+					local okC, resC = pcall(SummerShopService.GetCatalog)
+					if okC and type(resC) == "table" then
+						catalog = resC
+					end
+				end
+				if #catalog == 0 then
+					catalog = {
+						{ id = "capsule_summer2", name = "Sunny Star", cost = 150 },
+						{ id = "aqua_staff", name = "Lotus Scepter", cost = 5000 },
+						{ id = "darkness_sword", name = "Crusader Sword", cost = 5000 },
+						{ id = "ishmael_hat", name = "Captain's Hat", cost = 5000 },
+						{ id = "marco_belt", name = "Phoenix Belt", cost = 5000 },
+						{ id = "megumin_staff", name = "Staff of Explosions", cost = 5000 },
+						{ id = "enel_drums", name = "Raijin Drums", cost = 5000 },
+					}
+				end
+				if type(State.LobbyState.SummerShopItems) ~= "table" then
+					State.LobbyState.SummerShopItems = {}
+				end
+				local optionLabels = {}
+				local labelToId = {}
+				local defaultSelected = {}
+				for _, item in ipairs(catalog) do
+					local label = string.format("%s (%d)", tostring(item.name or item.id), tonumber(item.cost) or 0)
+					table.insert(optionLabels, label)
+					labelToId[label] = item.id
+					if State.LobbyState.SummerShopItems[item.id] == true then
+						table.insert(defaultSelected, label)
+					end
+				end
+
+				sumAddon:Dropdown({
+					Name = "เลือกไอเทม Summer Market",
+					Options = optionLabels,
+					Default = defaultSelected,
+					Multi = true,
+					IgnoreConfig = true,
+					Callback = function(selected)
+						local newMap = {}
+						if type(selected) == "table" then
+							for k, v in pairs(selected) do
+								if v == true and type(k) == "string" and labelToId[k] then
+									newMap[labelToId[k]] = true
+								elseif type(v) == "string" and labelToId[v] then
+									newMap[labelToId[v]] = true
+								end
+							end
+						end
+						State.LobbyState.SummerShopItems = newMap
+						ConfigStore.MarkDirty()
+						refreshStatusPara()
+					end,
+				})
+
+				sumAddon:Dropdown({
+					Name = "จำนวนซื้อต่อครั้ง (Sunny Star)",
+					Options = { "1", "10", "100" },
+					Default = tostring(tonumber(State.LobbyState.SummerShopBuyAmount) or 1),
+					IgnoreConfig = true,
+					Callback = function(v)
+						local n = tonumber(v) or 1
+						if n ~= 1 and n ~= 10 and n ~= 100 then n = 1 end
+						State.LobbyState.SummerShopBuyAmount = n
+						ConfigStore.MarkDirty()
+						refreshStatusPara()
+					end,
+				})
+
+				if type(sumAddon.Button) == "function" then
+					sumAddon:Button({
+						Name = "ซื้อไอเทมที่เลือกตอนนี้เลย",
+						Callback = function()
+							if SummerShopService and type(SummerShopService.BuySelectedOnce) == "function" then
+								task.spawn(function()
+									local okB, bought, skipped, msg = pcall(SummerShopService.BuySelectedOnce)
+									refreshAllUi()
+									if okB then
+										Window:Notify({
+											Title = "Summer Event Shop",
+											Content = tostring(msg or string.format("ซื้อสำเร็จ %d / ข้าม %d", tonumber(bought) or 0, tonumber(skipped) or 0)),
+											Duration = 5,
+										})
+									end
+								end)
+							end
+						end,
+					})
+				end
+
+				-- Subscribe to live updates & auto-refresh on startup
+				if SummerShopService then
+					if type(SummerShopService.OnChanged) == "function" then
+						local unsub = SummerShopService.OnChanged(refreshAllUi)
+						if Lifecycle and type(Lifecycle.OnCleanup) == "function" and type(unsub) == "function" then
+							Lifecycle.OnCleanup(unsub)
+						end
+					end
+					if type(SummerShopService.RefreshMerchantShop) == "function" then
+						task.spawn(function()
+							pcall(SummerShopService.RefreshMerchantShop)
+							refreshAllUi()
+						end)
+					end
+				end
+			end
+		end
 
 		secPlace:AddSlider({
 			Title = "Auto Place เริ่ม Wave ที่",
@@ -11481,7 +12163,7 @@ function ElumiaUI.BuildApp(ctx)
 			end,
 		})
 
-		secPlace:AddToggle({
+		autoUpgradeTog = secPlace:AddToggle({
 			Title = "Auto Upgrade (อัปเกรดอัตโนมัติ)",
 			Default = ap.AutoUpgrade == true,
 			Callback = function(v)
@@ -11516,16 +12198,8 @@ function ElumiaUI.BuildApp(ctx)
 			local mc = State.MacroState
 			local secMacro = apLeft:AddSection({ Title = "Macro (ลำดับวาง/อัปเอง)", LayoutOrder = 2 })
 			pcall(function() secMacro.Frame:SetAttribute("ElumiaKeepGroup", "AutoPlaceMacro") end)
-			local macroStatusPara = secMacro:AddParagraph({
-				Title = "Macro Status",
-				Content = MacroService.GetStatusText(),
-			})
-			MacroService.StatusCallback = function(txt)
-				pcall(function() macroStatusPara:Set({ Content = tostring(txt or "") }) end)
-			end
-			local function refreshMacroSummary()
-				pcall(function() macroStatusPara:Set({ Content = MacroService.GetStatusText() }) end)
-			end
+			MacroService.StatusCallback = nil
+			local function refreshMacroSummary() end
 
 			local macroHeadSwitchRefresh = nil
 			local macroEnableToggleApi = nil
@@ -11541,23 +12215,34 @@ function ElumiaUI.BuildApp(ctx)
 					if macroHeadSwitchRefresh then pcall(macroHeadSwitchRefresh) end
 				end,
 			})
-			secMacro:AddToggle({
-				Title = "วนลำดับเมื่อจบ (Loop)",
-				Default = mc.Loop == true,
-				Callback = function(v)
-					mc.Loop = (v == true)
-					ConfigStore.MarkDirty()
-				end,
-			})
-			secMacro:AddToggle({
-				Title = "จบลำดับแล้วเล่นต่อเอง",
-				Description = "เมื่อเล่น Macro ครบทุกขั้นแล้ว ให้ Auto Place/Upgrade ทำงานต่ออัตโนมัติ",
-				Default = mc.ContinueAutoPlay == true,
-				Callback = function(v)
-					mc.ContinueAutoPlay = (v == true)
-					ConfigStore.MarkDirty()
-				end,
-			})
+			local macroAddon = macroEnableToggleApi and macroEnableToggleApi:CreateAddon()
+			if macroAddon and type(macroAddon.Toggle) == "function" then
+				macroAddon:Toggle({
+					Name = "วนลำดับเมื่อจบ (Loop)",
+					Default = mc.Loop == true,
+					IgnoreConfig = true,
+					Callback = function(v)
+						mc.Loop = (v == true)
+						ConfigStore.MarkDirty()
+					end,
+				})
+				macroAddon:Toggle({
+					Name = "จบลำดับแล้วเล่นต่อเอง",
+					Description = "เมื่อเล่น Macro ครบทุกขั้นแล้ว ให้ Auto Place/Upgrade ทำงานต่ออัตโนมัติ",
+					Default = mc.ContinueAutoPlay == true,
+					IgnoreConfig = true,
+					Callback = function(v)
+						mc.ContinueAutoPlay = (v == true)
+						if v == true then
+							ap.AutoPlace = true
+							ap.AutoUpgrade = true
+							if autoPlaceTog and autoPlaceTog.Set then pcall(autoPlaceTog.Set, autoPlaceTog, true) end
+							if autoUpgradeTog and autoUpgradeTog.Set then pcall(autoUpgradeTog.Set, autoUpgradeTog, true) end
+						end
+						ConfigStore.MarkDirty()
+					end,
+				})
+			end
 
 			-- ===== หน้าต่างตั้งค่า Macro (แบบ backup128: แก้ลำดับขั้น วาง/อัป/ขาย ราย Slot + ตัวที่ + Lv + จุด Custom) =====
 		local zs = setmetatable({}, {
@@ -11753,18 +12438,20 @@ function ElumiaUI.BuildApp(ctx)
 			panel.Size = UDim2.new(0, 440, 0, 492)
 			panel.Position = UDim2.new(0.5, 0, 0.5, 0)
 			panel.AnchorPoint = Vector2.new(0.5, 0.5)
-			panel.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+			panel.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
+			panel.BackgroundTransparency = 0.06
 			panel.BorderSizePixel = 0
 			panel.Active = true
 			panel.Parent = gui
+			pcall(function() gui:SetAttribute("AA_Test_Owner", true) end)
 			local pScale = Instance.new("UIScale"); pScale.Scale = mobScale; pScale.Parent = panel
 			local pCorner = Instance.new("UICorner")
-			pCorner.CornerRadius = UDim.new(0, 10)
+			pCorner.CornerRadius = UDim.new(0, 12)
 			pCorner.Parent = panel
 			local pStroke = Instance.new("UIStroke")
-			pStroke.Color = Color3.fromRGB(58, 66, 92)
-			pStroke.Thickness = 1.2
-			pStroke.Transparency = 0
+			pStroke.Color = Color3.fromRGB(255, 255, 255)
+			pStroke.Thickness = 1
+			pStroke.Transparency = 0.82
 			pStroke.Parent = panel
 			local function mkBtn(parent, x, y, w, h, text, bg)
 				local b = Instance.new("TextButton")
@@ -11772,17 +12459,17 @@ function ElumiaUI.BuildApp(ctx)
 				b.Position = UDim2.new(0, x, 0, y)
 				b.BackgroundColor3 = bg
 				b.Text = text
-				b.Font = Enum.Font.GothamBold
+				b.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 				b.TextSize = 13
 				b.TextColor3 = Color3.fromRGB(255, 255, 255)
 				b.AutoButtonColor = true
 				b.Parent = parent
 				local bc = Instance.new("UICorner")
-				bc.CornerRadius = UDim.new(0, 3)
+				bc.CornerRadius = UDim.new(0, 8)
 				bc.Parent = b
 				local bs = Instance.new("UIStroke")
 				bs.Color = Color3.fromRGB(255, 255, 255)
-				bs.Transparency = 0.82
+				bs.Transparency = 0.86
 				bs.Thickness = 1
 				bs.Parent = b
 				return b
@@ -11894,7 +12581,7 @@ function ElumiaUI.BuildApp(ctx)
 			title.Position = UDim2.new(0, 16, 0, 10)
 			title.BackgroundTransparency = 1
 			title.Text = "Macro"
-			title.Font = Enum.Font.GothamBold
+			title.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
 			title.TextSize = 17
 			title.TextColor3 = Color3.fromRGB(255, 255, 255)
 			title.TextXAlignment = Enum.TextXAlignment.Left
@@ -13828,18 +14515,877 @@ function ElumiaUI.BuildApp(ctx)
 			refreshTeamTiles()
 		end
 
-			secMacro:AddButton({
-				Title = "ตั้งค่า Macro (เปิดหน้าต่างตั้งขั้น)",
-				Description = "เพิ่ม/แก้/ลบลำดับขั้นวางและอัปเกรดเอง ราย Slot และตัวที่",
-				Callback = function()
-					if macroPopupGui then
-						closeMacroPopup()
-					else
-						openMacroPopup()
-					end
-				end,
-			})
+			if macroAddon and type(macroAddon.Dropdown) == "function" then
+				local MACRO_MODE_LIST = { "Default", "Story", "Infinite", "Legend", "Raid", "Portal", "Dungeon", "Event" }
+				local MACRO_ACTION_LIST = { "Place", "Upgrade", "Sell" }
+				local selSlotIdx = 1
+				local selUnitNum = 1
+				local selActionKey = "place"
+				local selTargetLv = 1
+				local selStepIdx = 0
+				local syncingStepUi = false
 
+				local addonStepSelectDd = nil
+				local addonSlotDd = nil
+				local addonUnitSl = nil
+				local addonActionDd = nil
+				local addonLvSl = nil
+				local addonStepsPara = nil
+
+				local function getEquippedSlotLabel(slotNum)
+					local unitName = nil
+					pcall(function()
+						local about = Inventory and Inventory.EquippedUnitsAbout
+						local info = about and (about[tostring(slotNum)] or about[slotNum])
+						if not info then
+							local eq = Inventory and Inventory.EquippedUnits
+							info = eq and (eq[tostring(slotNum)] or eq[slotNum])
+						end
+						if type(info) == "table" then
+							unitName = info.name or info.Name or info.displayName or info.unitName or info.id
+						elseif type(info) == "string" and info ~= "" then
+							unitName = info
+						end
+					end)
+					if unitName and unitName ~= "" then
+						return string.format("Slot %d: %s", slotNum, tostring(unitName))
+					end
+					return string.format("Slot %d", slotNum)
+				end
+
+				local function buildSlotOptions()
+					local list = {}
+					for s = 1, 6 do
+						table.insert(list, getEquippedSlotLabel(s))
+					end
+					return list
+				end
+
+				local function actionLabelFromKey(key)
+					local k = string.lower(tostring(key or "place"))
+					if k == "upgrade" or k == "upg" then return "Upgrade" end
+					if k == "sell" then return "Sell" end
+					return "Place"
+				end
+
+				local function getUnitLimits(slotNum)
+					local maxPlace = 6
+					local maxUpg = 12
+					pcall(function()
+						local about = Inventory and Inventory.EquippedUnitsAbout
+						local inf = about and (about[tostring(slotNum)] or about[slotNum])
+						if type(inf) == "table" then
+							local sc = tonumber(inf.spawn_cap or inf.maxPlace or inf.max_place or inf.limit or inf.maxUnits)
+							if sc and sc >= 1 then maxPlace = math.clamp(math.floor(sc), 1, 10) end
+							if type(inf.upgrades) == "table" and #inf.upgrades > 0 then
+								maxUpg = math.max(1, #inf.upgrades)
+							end
+						end
+					end)
+					return maxPlace, maxUpg
+				end
+
+				local function formatStepLine(idx, st)
+					local slotN = tonumber(st.slot) or 1
+					local rawUnitN = st.copy or st.unitNumber or st.unitIndex
+					local unitN = tonumber(rawUnitN) or 1
+					local actLbl = actionLabelFromKey(st.act or st.action)
+					if actLbl == "Place" and rawUnitN == nil then
+						local steps = zs.MacroSteps
+						if type(steps) == "table" then
+							local cnt = 0
+							for i = 1, math.min(idx, #steps) do
+								local s = steps[i]
+								if type(s) == "table" and tonumber(s.slot) == slotN then
+									local a = string.lower(tostring(s.act or s.action or "place"))
+									if a == "place" then
+										cnt += 1
+									elseif a == "sell" then
+										cnt = math.max(0, cnt - 1)
+									end
+								end
+							end
+							if cnt >= 1 then unitN = cnt end
+						end
+					end
+					local unitLbl = (type(st.unitName) == "string" and st.unitName ~= "")
+						and string.format("Slot %d: %s", slotN, st.unitName)
+						or getEquippedSlotLabel(slotN)
+					local lv = tonumber(st.targetLevel or st.lvl or st.level)
+					local extra = ""
+					if actLbl == "Upgrade" and lv and lv > 0 then
+						local _, maxUpg = getUnitLimits(slotN)
+						extra = (lv >= maxUpg) and (" Lv." .. tostring(lv) .. " (Max)") or (" Lv." .. tostring(lv))
+					end
+					return string.format("#%d %s (ตัวที่ %d) - %s%s", idx, unitLbl, unitN, actLbl, extra)
+				end
+
+				local function buildStepDropdownOptions()
+					local steps = zs.MacroSteps
+					if type(steps) ~= "table" or #steps == 0 then
+						return { "(ยังไม่มีขั้น)" }
+					end
+					local list = {}
+					for i, st in ipairs(steps) do
+						table.insert(list, formatStepLine(i, st))
+					end
+					return list
+				end
+
+				local function formatAddonSteps()
+					local modeName = tostring(mc.EditMode or "Default")
+					local steps = zs.MacroSteps
+					if type(steps) ~= "table" or #steps == 0 then
+						return string.format("โหมด: %s (0 ขั้น)\nยังไม่มีขั้นในลำดับ — เลือก Slot แล้วกด + เพิ่มขั้นใหม่", modeName)
+					end
+					local selIdx = math.clamp(math.floor(tonumber(selStepIdx) or 1), 1, #steps)
+					return string.format("โหมด: %s (%d ขั้น | เลือก #%d)\n▶ %s", modeName, #steps, selIdx, formatStepLine(selIdx, steps[selIdx]))
+				end
+
+				local function getMacroSlotProgress(slotNum, unitNum)
+					local placedCount = 0
+					local currentLv = 0
+					local steps = zs.MacroSteps
+					if type(steps) == "table" then
+						for _, st in ipairs(steps) do
+							if type(st) == "table" and tonumber(st.slot) == slotNum then
+								local act = string.lower(tostring(st.act or st.action or "place"))
+								if act == "place" then
+									placedCount += 1
+								elseif act == "sell" then
+									placedCount = math.max(0, placedCount - 1)
+								elseif (act == "upgrade" or act == "upg") and tonumber(st.copy or st.unitNumber or st.unitIndex) == unitNum then
+									local lv = tonumber(st.targetLevel or st.lvl or st.level) or 0
+									if lv > currentLv then currentLv = lv end
+								end
+							end
+						end
+					end
+					return placedCount, currentLv
+				end
+
+				local function getDynamicUnitCap(slotNum, actionKey)
+					local spawnCap, maxUpg = getUnitLimits(slotNum)
+					local placedCount = getMacroSlotProgress(slotNum, selUnitNum)
+					if actionKey == "place" then
+						return math.min(placedCount + 1, spawnCap), placedCount, spawnCap, maxUpg
+					end
+					return math.max(1, math.min(placedCount, spawnCap)), placedCount, spawnCap, maxUpg
+				end
+
+				local function syncUnitAndActionConstraints()
+					local unitCap, placedCount, spawnCap, maxUpg = getDynamicUnitCap(selSlotIdx, selActionKey)
+					local _, curLv = getMacroSlotProgress(selSlotIdx, selUnitNum)
+					if selUnitNum > unitCap then selUnitNum = unitCap end
+					if selUnitNum < 1 then selUnitNum = 1 end
+					if addonUnitSl then
+						pcall(function()
+							if type(addonUnitSl.UpdateName) == "function" then
+								if selActionKey == "place" then
+									if placedCount >= spawnCap then
+										addonUnitSl:UpdateName(string.format("ตัวที่ (Max %d/%d)", spawnCap, spawnCap))
+									else
+										addonUnitSl:UpdateName(string.format("ตัวที่ (วางแล้ว %d/%d)", placedCount, spawnCap))
+									end
+								else
+									if placedCount >= spawnCap then
+										addonUnitSl:UpdateName(string.format("ตัวที่ (มีในลำดับ %d/%d • Max)", placedCount, spawnCap))
+									else
+										addonUnitSl:UpdateName(string.format("ตัวที่ (มีในลำดับ %d/%d)", placedCount, spawnCap))
+									end
+								end
+							end
+							if type(addonUnitSl.UpdateValue) == "function" then
+								addonUnitSl:UpdateValue(selUnitNum)
+							end
+						end)
+					end
+					local isUpgrade = (selActionKey == "upgrade")
+					if addonLvSl then
+						pcall(function()
+							if type(addonLvSl.SetVisibility) == "function" then
+								addonLvSl:SetVisibility(isUpgrade)
+							end
+							if isUpgrade then
+								if selTargetLv < 1 then selTargetLv = 1 end
+								if selTargetLv > maxUpg then selTargetLv = maxUpg end
+								if type(addonLvSl.UpdateName) == "function" then
+									if selTargetLv >= maxUpg or curLv >= maxUpg then
+										addonLvSl:UpdateName(string.format("เป้าหมาย Lv (สูงสุด %d • Max)", maxUpg))
+									else
+										addonLvSl:UpdateName(string.format("เป้าหมาย Lv (สูงสุด %d)", maxUpg))
+									end
+								end
+								if type(addonLvSl.UpdateValue) == "function" then
+									addonLvSl:UpdateValue(selTargetLv)
+								end
+							end
+						end)
+					end
+				end
+
+				local function loadSelectedStepIntoInputs()
+					local steps = zs.MacroSteps
+					local st = type(steps) == "table" and steps[selStepIdx] or nil
+					if not st then
+						syncUnitAndActionConstraints()
+						return
+					end
+					syncingStepUi = true
+					selSlotIdx = math.clamp(tonumber(st.slot) or 1, 1, 6)
+					selUnitNum = math.clamp(tonumber(st.copy or st.unitNumber or st.unitIndex) or 1, 1, 10)
+					selActionKey = string.lower(tostring(st.act or st.action or "place"))
+					if selActionKey == "upg" then selActionKey = "upgrade" end
+					selTargetLv = math.clamp(tonumber(st.targetLevel or st.lvl or st.level) or 1, 0, 15)
+					pcall(function()
+						if addonSlotDd and type(addonSlotDd.UpdateSelection) == "function" then
+							addonSlotDd:UpdateSelection(getEquippedSlotLabel(selSlotIdx))
+						end
+						if addonActionDd and type(addonActionDd.UpdateSelection) == "function" then
+							addonActionDd:UpdateSelection(actionLabelFromKey(selActionKey))
+						end
+					end)
+					syncUnitAndActionConstraints()
+					syncingStepUi = false
+				end
+
+				local addonStepNavLabel = nil
+				local function updateStepNavLabel()
+					if not addonStepNavLabel then return end
+					local steps = zs.MacroSteps
+					local count = (type(steps) == "table") and #steps or 0
+					if count == 0 then
+						addonStepNavLabel.Text = "ลำดับ 0 / 0"
+					else
+						addonStepNavLabel.Text = string.format("ลำดับ #%d / %d", selStepIdx, count)
+					end
+				end
+
+				local function refreshAddonSteps(syncDropdown)
+					local steps = zs.MacroSteps
+					local count = (type(steps) == "table") and #steps or 0
+					if count == 0 then
+						selStepIdx = 0
+					elseif selStepIdx < 1 or selStepIdx > count then
+						selStepIdx = count
+					end
+					if syncDropdown and addonStepSelectDd then
+						syncingStepUi = true
+						pcall(function()
+							local opts = buildStepDropdownOptions()
+							if type(addonStepSelectDd.ClearOptions) == "function" then addonStepSelectDd:ClearOptions() end
+							if type(addonStepSelectDd.InsertOptions) == "function" then addonStepSelectDd:InsertOptions(opts) end
+							if type(addonStepSelectDd.UpdateSelection) == "function" then
+								addonStepSelectDd:UpdateSelection(count > 0 and opts[selStepIdx] or opts[1])
+							end
+						end)
+						syncingStepUi = false
+					end
+					updateStepNavLabel()
+					if addonStepsPara and type(addonStepsPara.UpdateBody) == "function" then
+						pcall(addonStepsPara.UpdateBody, addonStepsPara, formatAddonSteps())
+					end
+					refreshMacroSummary()
+				end
+
+				if type(macroAddon.Divider) == "function" then macroAddon:Divider() end
+				if type(macroAddon.Header) == "function" then macroAddon:Header({ Text = "ตั้งค่าลำดับขั้น (Steps)" }) end
+
+				macroAddon:Dropdown({
+					Name = "โหมด Macro",
+					Options = MACRO_MODE_LIST,
+					Default = tostring(mc.EditMode or "Default"),
+					IgnoreConfig = true,
+					Callback = function(v)
+						mc.EditMode = tostring(v or "Default")
+						selStepIdx = 0
+						ConfigStore.MarkDirty()
+						syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+						loadSelectedStepIntoInputs()
+					end,
+				})
+
+				if type(macroAddon.Paragraph) == "function" then
+					addonStepsPara = macroAddon:Paragraph({
+						Header = "ลำดับขั้นปัจจุบัน",
+						Body = formatAddonSteps(),
+					})
+				end
+
+				if macroAddon and macroAddon.addons then
+					local navRow = Instance.new("Frame")
+					navRow.Name = "StepNavRow"
+					navRow.BackgroundTransparency = 1
+					navRow.Size = UDim2.new(1, 0, 0, 34)
+					navRow.Parent = macroAddon.addons
+
+					local navConstraint = Instance.new("UISizeConstraint")
+					navConstraint.MinSize = Vector2.new(180, 34)
+					navConstraint.MaxSize = Vector2.new(340, 34)
+					navConstraint.Parent = navRow
+
+					local function makeNavBtn(text, pos, anchor)
+						local btn = Instance.new("TextButton")
+						btn.Size = UDim2.new(0, 38, 1, 0)
+						btn.Position = pos
+						btn.AnchorPoint = anchor
+						btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+						btn.BackgroundTransparency = 0.94
+						btn.BorderSizePixel = 0
+						btn.Text = text
+						btn.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+						btn.TextSize = 14
+						btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+						btn.AutoButtonColor = true
+						btn.ZIndex = 1006
+						btn.Parent = navRow
+						local corner = Instance.new("UICorner")
+						corner.CornerRadius = UDim.new(0, 8)
+						corner.Parent = btn
+						local stroke = Instance.new("UIStroke")
+						stroke.Color = Color3.fromRGB(255, 255, 255)
+						stroke.Transparency = 0.86
+						stroke.Thickness = 1
+						stroke.Parent = btn
+						return btn
+					end
+
+					local prevBtn = makeNavBtn("<", UDim2.fromScale(0, 0), Vector2.new(0, 0))
+					local nextBtn = makeNavBtn(">", UDim2.fromScale(1, 0), Vector2.new(1, 0))
+
+					local midLbl = Instance.new("TextLabel")
+					midLbl.Name = "StepNavLabel"
+					midLbl.Size = UDim2.new(1, -84, 1, 0)
+					midLbl.Position = UDim2.fromOffset(42, 0)
+					midLbl.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+					midLbl.BackgroundTransparency = 0.96
+					midLbl.BorderSizePixel = 0
+					midLbl.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+					midLbl.TextSize = 13
+					midLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+					midLbl.Text = "ลำดับ 0 / 0"
+					midLbl.ZIndex = 1006
+					midLbl.Parent = navRow
+					local midCorner = Instance.new("UICorner")
+					midCorner.CornerRadius = UDim.new(0, 8)
+					midCorner.Parent = midLbl
+					local midStroke = Instance.new("UIStroke")
+					midStroke.Color = Color3.fromRGB(255, 255, 255)
+					midStroke.Transparency = 0.9
+					midStroke.Thickness = 1
+					midStroke.Parent = midLbl
+					addonStepNavLabel = midLbl
+
+					prevBtn.Activated:Connect(UIThread.callback(function()
+						local steps = zs.MacroSteps
+						if type(steps) == "table" and #steps > 0 then
+							selStepIdx = (selStepIdx <= 1) and #steps or (selStepIdx - 1)
+							loadSelectedStepIntoInputs()
+							syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+						end
+					end))
+					nextBtn.Activated:Connect(UIThread.callback(function()
+						local steps = zs.MacroSteps
+						if type(steps) == "table" and #steps > 0 then
+							selStepIdx = (selStepIdx >= #steps or selStepIdx < 1) and 1 or (selStepIdx + 1)
+							loadSelectedStepIntoInputs()
+							syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+						end
+					end))
+				end
+
+				local initialSlotOpts = buildSlotOptions()
+				addonSlotDd = macroAddon:Dropdown({
+					Name = "เลือก Slot",
+					Options = initialSlotOpts,
+					Default = initialSlotOpts[1],
+					IgnoreConfig = true,
+					Callback = function(v)
+						if syncingStepUi then return end
+						selSlotIdx = tonumber(string.match(tostring(v), "Slot%s*(%d+)")) or 1
+						syncingStepUi = true
+						syncUnitAndActionConstraints()
+						syncingStepUi = false
+					end,
+				})
+
+				addonActionDd = macroAddon:Dropdown({
+					Name = "การกระทำ",
+					Options = MACRO_ACTION_LIST,
+					Default = "Place",
+					IgnoreConfig = true,
+					Callback = function(v)
+						if syncingStepUi then return end
+						selActionKey = string.lower(tostring(v or "place"))
+						syncingStepUi = true
+						syncUnitAndActionConstraints()
+						syncingStepUi = false
+					end,
+				})
+
+				if type(macroAddon.Slider) == "function" then
+					addonUnitSl = macroAddon:Slider({
+						Name = "ตัวที่",
+						Default = 1,
+						Minimum = 1,
+						Maximum = 10,
+						Precision = 0,
+						IgnoreConfig = true,
+						Callback = function(v)
+							if syncingStepUi then return end
+							local unitCap = getDynamicUnitCap(selSlotIdx, selActionKey)
+							selUnitNum = math.clamp(math.floor((tonumber(v) or 1) + 0.5), 1, unitCap)
+							syncingStepUi = true
+							if selUnitNum ~= v and type(addonUnitSl.UpdateValue) == "function" then
+								pcall(addonUnitSl.UpdateValue, addonUnitSl, selUnitNum)
+							end
+							syncUnitAndActionConstraints()
+							syncingStepUi = false
+						end,
+					})
+				end
+
+				if type(macroAddon.Slider) == "function" then
+					addonLvSl = macroAddon:Slider({
+						Name = "เป้าหมาย Lv (Upgrade)",
+						Default = 1,
+						Minimum = 1,
+						Maximum = 15,
+						Precision = 0,
+						IgnoreConfig = true,
+						Callback = function(v)
+							if syncingStepUi then return end
+							local _, maxUpg = getUnitLimits(selSlotIdx)
+							selTargetLv = math.clamp(math.floor((tonumber(v) or 1) + 0.5), 1, maxUpg)
+							syncingStepUi = true
+							if selTargetLv ~= v and type(addonLvSl.UpdateValue) == "function" then
+								pcall(addonLvSl.UpdateValue, addonLvSl, selTargetLv)
+							end
+							if type(addonLvSl.UpdateName) == "function" then
+								local _, curLv = getMacroSlotProgress(selSlotIdx, selUnitNum)
+								if selTargetLv >= maxUpg or curLv >= maxUpg then
+									addonLvSl:UpdateName(string.format("เป้าหมาย Lv (สูงสุด %d • Max)", maxUpg))
+								else
+									addonLvSl:UpdateName(string.format("เป้าหมาย Lv (สูงสุด %d)", maxUpg))
+								end
+							end
+							syncingStepUi = false
+						end,
+					})
+				end
+
+				do
+					local function autoRefreshUnitList()
+						if addonSlotDd then
+							syncingStepUi = true
+							pcall(function()
+								local opts = buildSlotOptions()
+								if type(addonSlotDd.ClearOptions) == "function" then addonSlotDd:ClearOptions() end
+								if type(addonSlotDd.InsertOptions) == "function" then addonSlotDd:InsertOptions(opts) end
+								if type(addonSlotDd.UpdateSelection) == "function" then addonSlotDd:UpdateSelection(opts[selSlotIdx] or opts[1]) end
+							end)
+							syncingStepUi = false
+						end
+						syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+					end
+					if Signals and Signals.EquippedChanged and type(Signals.EquippedChanged.Connect) == "function" then
+						Signals.EquippedChanged:Connect(function()
+							task.defer(autoRefreshUnitList)
+						end)
+					end
+					task.delay(2, autoRefreshUnitList)
+
+					if macroAddon and macroAddon.addons then
+						local gridFrame = Instance.new("Frame")
+						gridFrame.Name = "MacroActionsGrid2x2"
+						gridFrame.BackgroundTransparency = 1
+						gridFrame.Size = UDim2.new(1, 0, 0, 74)
+						gridFrame.Parent = macroAddon.addons
+
+						local gridConstraint = Instance.new("UISizeConstraint")
+						gridConstraint.MinSize = Vector2.new(180, 74)
+						gridConstraint.MaxSize = Vector2.new(340, 74)
+						gridConstraint.Parent = gridFrame
+
+						local gridLayout = Instance.new("UIGridLayout")
+						gridLayout.CellSize = UDim2.new(0.5, -3, 0, 34)
+						gridLayout.CellPadding = UDim2.fromOffset(6, 6)
+						gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+						gridLayout.Parent = gridFrame
+
+						local function makeGridBtn(order, labelText, onClick)
+							local btn = Instance.new("TextButton")
+							btn.Name = "GridBtn" .. tostring(order)
+							btn.LayoutOrder = order
+							btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+							btn.BackgroundTransparency = 0.94
+							btn.BorderSizePixel = 0
+							btn.Text = labelText
+							btn.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+							btn.TextSize = 12
+							btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+							btn.TextTruncate = Enum.TextTruncate.AtEnd
+							btn.AutoButtonColor = true
+							btn.ZIndex = 1006
+							btn.Parent = gridFrame
+							local corner = Instance.new("UICorner")
+							corner.CornerRadius = UDim.new(0, 8)
+							corner.Parent = btn
+							local stroke = Instance.new("UIStroke")
+							stroke.Color = Color3.fromRGB(255, 255, 255)
+							stroke.Transparency = 0.86
+							stroke.Thickness = 1
+							stroke.Parent = btn
+							btn.Activated:Connect(UIThread.callback(onClick))
+							return btn
+						end
+
+						makeGridBtn(1, "+ เพิ่มขั้นใหม่", function()
+							local steps = zs.MacroSteps or {}
+							local newStep = {
+								slot = selSlotIdx,
+								copy = selUnitNum,
+								unitNumber = selUnitNum,
+								unitIndex = selUnitNum,
+								act = (selActionKey == "upgrade") and "upg" or selActionKey,
+								action = selActionKey,
+							}
+							if selActionKey == "upgrade" and selTargetLv > 0 then
+								newStep.lvl = selTargetLv
+								newStep.targetLevel = selTargetLv
+								newStep.level = selTargetLv
+							end
+							table.insert(steps, newStep)
+							zs.MacroSteps = steps
+							selStepIdx = #steps
+							ConfigStore.MarkDirty()
+							syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+							UI:Notify({ Title = "Macro", Content = "เพิ่มขั้น #" .. tostring(selStepIdx) .. " สำเร็จ", Duration = 2 })
+						end)
+
+						makeGridBtn(2, "บันทึกทับขั้นที่เลือก", function()
+							local steps = zs.MacroSteps
+							if type(steps) ~= "table" or not steps[selStepIdx] then
+								UI:Notify({ Title = "Macro", Content = "ยังไม่ได้เลือกขั้นที่จะแก้ไข", Duration = 2 })
+								return
+							end
+							local edited = steps[selStepIdx]
+							edited.slot = selSlotIdx
+							edited.copy = selUnitNum
+							edited.unitNumber = selUnitNum
+							edited.unitIndex = selUnitNum
+							edited.act = (selActionKey == "upgrade") and "upg" or selActionKey
+							edited.action = selActionKey
+							if selActionKey == "upgrade" and selTargetLv > 0 then
+								edited.lvl = selTargetLv
+								edited.targetLevel = selTargetLv
+								edited.level = selTargetLv
+							else
+								edited.lvl = nil
+								edited.targetLevel = nil
+								edited.level = nil
+							end
+							zs.MacroSteps = steps
+							ConfigStore.MarkDirty()
+							syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+							UI:Notify({ Title = "Macro", Content = "อัปเดตขั้น #" .. tostring(selStepIdx) .. " แล้ว", Duration = 2 })
+						end)
+
+						local function showMacroConfirmModal(titleText, bodyText, confirmText, onConfirm)
+							local hostGui = (macroAddon and macroAddon.addons and macroAddon.addons:FindFirstAncestorOfClass("ScreenGui"))
+								or game:GetService("CoreGui"):FindFirstChildOfClass("ScreenGui")
+							if not hostGui then
+								if type(onConfirm) == "function" then onConfirm() end
+								return
+							end
+							local old = hostGui:FindFirstChild("MacroConfirmOverlay")
+							if old then old:Destroy() end
+
+							local overlay = Instance.new("TextButton")
+							overlay.Name = "MacroConfirmOverlay"
+							overlay.Size = UDim2.fromScale(1, 1)
+							overlay.Position = UDim2.fromScale(0, 0)
+							overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+							overlay.BackgroundTransparency = 0.45
+							overlay.BorderSizePixel = 0
+							overlay.Text = ""
+							overlay.AutoButtonColor = false
+							overlay.ZIndex = 2000
+							overlay.Parent = hostGui
+
+							local card = Instance.new("Frame")
+							card.Name = "ConfirmCard"
+							card.AnchorPoint = Vector2.new(0.5, 0.5)
+							card.Position = UDim2.fromScale(0.5, 0.5)
+							card.Size = UDim2.fromOffset(310, 152)
+							card.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+							card.BorderSizePixel = 0
+							card.ZIndex = 2001
+							card.Parent = overlay
+							local cardCorner = Instance.new("UICorner")
+							cardCorner.CornerRadius = UDim.new(0, 12)
+							cardCorner.Parent = card
+							local cardStroke = Instance.new("UIStroke")
+							cardStroke.Color = Color3.fromRGB(239, 68, 68)
+							cardStroke.Thickness = 1.5
+							cardStroke.Transparency = 0.1
+							cardStroke.Parent = card
+
+							local titleLbl = Instance.new("TextLabel")
+							titleLbl.BackgroundTransparency = 1
+							titleLbl.Position = UDim2.fromOffset(16, 14)
+							titleLbl.Size = UDim2.new(1, -32, 0, 24)
+							titleLbl.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+							titleLbl.TextSize = 15
+							titleLbl.TextColor3 = Color3.fromRGB(248, 113, 113)
+							titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+							titleLbl.Text = tostring(titleText or "⚠ คำเตือน")
+							titleLbl.ZIndex = 2002
+							titleLbl.Parent = card
+
+							local bodyLbl = Instance.new("TextLabel")
+							bodyLbl.BackgroundTransparency = 1
+							bodyLbl.Position = UDim2.fromOffset(16, 44)
+							bodyLbl.Size = UDim2.new(1, -32, 0, 48)
+							bodyLbl.FontFace = Font.new(assets.interFont, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+							bodyLbl.TextSize = 13
+							bodyLbl.TextColor3 = Color3.fromRGB(228, 228, 234)
+							bodyLbl.TextXAlignment = Enum.TextXAlignment.Left
+							bodyLbl.TextYAlignment = Enum.TextYAlignment.Top
+							bodyLbl.TextWrapped = true
+							bodyLbl.Text = tostring(bodyText or "")
+							bodyLbl.ZIndex = 2002
+							bodyLbl.Parent = card
+
+							local cancelBtn = Instance.new("TextButton")
+							cancelBtn.Size = UDim2.new(0.5, -20, 0, 34)
+							cancelBtn.Position = UDim2.new(0, 16, 1, -48)
+							cancelBtn.BackgroundColor3 = Color3.fromRGB(48, 48, 56)
+							cancelBtn.BorderSizePixel = 0
+							cancelBtn.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+							cancelBtn.TextSize = 13
+							cancelBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
+							cancelBtn.Text = "ยกเลิก"
+							cancelBtn.ZIndex = 2002
+							cancelBtn.Parent = card
+							local cCorner = Instance.new("UICorner")
+							cCorner.CornerRadius = UDim.new(0, 8)
+							cCorner.Parent = cancelBtn
+
+							local okBtn = Instance.new("TextButton")
+							okBtn.Size = UDim2.new(0.5, -20, 0, 34)
+							okBtn.Position = UDim2.new(0.5, 4, 1, -48)
+							okBtn.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+							okBtn.BorderSizePixel = 0
+							okBtn.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+							okBtn.TextSize = 13
+							okBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+							okBtn.Text = tostring(confirmText or "ยืนยัน")
+							okBtn.ZIndex = 2002
+							okBtn.Parent = card
+							local oCorner = Instance.new("UICorner")
+							oCorner.CornerRadius = UDim.new(0, 8)
+							oCorner.Parent = okBtn
+
+							local watchConns = {}
+							local function closeModal()
+								for _, conn in ipairs(watchConns) do
+									pcall(function() conn:Disconnect() end)
+								end
+								table.clear(watchConns)
+								if overlay and overlay.Parent then overlay:Destroy() end
+							end
+							local baseFrame = hostGui:FindFirstChild("Base", true)
+							if baseFrame and baseFrame:IsA("GuiObject") then
+								table.insert(watchConns, baseFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+									if not baseFrame.Visible then
+										closeModal()
+									end
+								end))
+							end
+							for _, ch in ipairs(hostGui:GetChildren()) do
+								if ch ~= overlay and ch:IsA("GuiObject") and ch.Visible then
+									local ref = ch
+									table.insert(watchConns, ref:GetPropertyChangedSignal("Visible"):Connect(function()
+										if not ref.Visible then
+											closeModal()
+										end
+									end))
+								end
+							end
+							if macroAddon and macroAddon.addons then
+								local cur = macroAddon.addons
+								while cur and cur ~= hostGui do
+									if cur:IsA("GuiObject") then
+										local ref = cur
+										table.insert(watchConns, ref:GetPropertyChangedSignal("Visible"):Connect(function()
+											if not ref.Visible then
+												closeModal()
+											end
+										end))
+									end
+									cur = cur.Parent
+								end
+							end
+							if hostGui:IsA("ScreenGui") then
+								table.insert(watchConns, hostGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+									if not hostGui.Enabled then
+										closeModal()
+									end
+								end))
+							end
+							table.insert(watchConns, game:GetService("RunService").Heartbeat:Connect(function()
+								if not overlay or not overlay.Parent then
+									closeModal()
+									return
+								end
+								local closed = false
+								if Window and Window._raw and type(Window._raw.GetState) == "function" then
+									local okS, st = pcall(Window._raw.GetState, Window._raw)
+									if okS and st == false then closed = true end
+								elseif Window and type(Window.GetState) == "function" then
+									local okS, st = pcall(Window.GetState, Window)
+									if okS and st == false then closed = true end
+								end
+								if not closed and macroAddon and macroAddon.addons then
+									local cur = macroAddon.addons
+									while cur and cur ~= hostGui do
+										if cur:IsA("GuiObject") and not cur.Visible then
+											closed = true
+											break
+										end
+										cur = cur.Parent
+									end
+								end
+								if closed then
+									closeModal()
+								end
+							end))
+							overlay.Destroying:Connect(function()
+								for _, conn in ipairs(watchConns) do
+									pcall(function() conn:Disconnect() end)
+								end
+								table.clear(watchConns)
+							end)
+							overlay.Activated:Connect(closeModal)
+							cancelBtn.Activated:Connect(closeModal)
+							okBtn.Activated:Connect(UIThread.callback(function()
+								closeModal()
+								if type(onConfirm) == "function" then onConfirm() end
+							end))
+						end
+
+						makeGridBtn(3, "ลบขั้นตอนที่เลือก", function()
+							local steps = zs.MacroSteps
+							if type(steps) ~= "table" or not steps[selStepIdx] then
+								UI:Notify({ Title = "Macro", Content = "ยังไม่ได้เลือกขั้นตอนที่จะลบ", Duration = 2 })
+								return
+							end
+							local targetIdx = selStepIdx
+							local targetDesc = formatStepLine(targetIdx, steps[targetIdx])
+							showMacroConfirmModal(
+								"⚠ คำเตือน: ลบขั้นตอนที่เลือก",
+								"ต้องการลบขั้นตอนนี้ออกจริงหรือไม่?\n" .. targetDesc,
+								"ยืนยันลบ",
+								function()
+									local curSteps = zs.MacroSteps
+									if type(curSteps) == "table" and curSteps[targetIdx] then
+										table.remove(curSteps, targetIdx)
+										zs.MacroSteps = curSteps
+										selStepIdx = math.min(targetIdx, #curSteps)
+										ConfigStore.MarkDirty()
+										syncUnitAndActionConstraints()
+										refreshAddonSteps(true)
+										loadSelectedStepIntoInputs()
+										UI:Notify({ Title = "Macro", Content = "ลบขั้น #" .. tostring(targetIdx) .. " แล้ว", Duration = 2 })
+									end
+								end
+							)
+						end)
+
+						makeGridBtn(4, "ล้างขั้นตอนทั้งหมด", function()
+							local steps = zs.MacroSteps
+							local count = (type(steps) == "table") and #steps or 0
+							if count == 0 then
+								UI:Notify({ Title = "Macro", Content = "ไม่มีขั้นตอนให้ล้าง", Duration = 2 })
+								return
+							end
+							showMacroConfirmModal(
+								"⚠ คำเตือน: ล้างขั้นตอนทั้งหมด",
+								string.format("ต้องการล้างขั้นตอน Macro ทั้งหมด (%d ขั้น) จริงหรือไม่?\nการกระทำนี้ย้อนกลับไม่ได้", count),
+								"ยืนยันล้างทั้งหมด",
+								function()
+									zs.MacroSteps = {}
+									selStepIdx = 0
+									ConfigStore.MarkDirty()
+									syncUnitAndActionConstraints()
+									refreshAddonSteps(true)
+									UI:Notify({ Title = "Macro", Content = "ล้างขั้นตอน Macro ทั้งหมดแล้ว", Duration = 2 })
+								end
+							)
+						end)
+
+						local insertBtn = Instance.new("TextButton")
+						insertBtn.Name = "InsertStepBtn"
+						insertBtn.Size = UDim2.new(1, 0, 0, 34)
+						insertBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+						insertBtn.BackgroundTransparency = 0.94
+						insertBtn.BorderSizePixel = 0
+						insertBtn.Text = "แทรกขั้นที่เลือก"
+						insertBtn.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+						insertBtn.TextSize = 12
+						insertBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+						insertBtn.AutoButtonColor = true
+						insertBtn.ZIndex = 1006
+						insertBtn.Parent = macroAddon.addons
+						local insConstraint = Instance.new("UISizeConstraint")
+						insConstraint.MinSize = Vector2.new(180, 34)
+						insConstraint.MaxSize = Vector2.new(340, 34)
+						insConstraint.Parent = insertBtn
+						local insCorner = Instance.new("UICorner")
+						insCorner.CornerRadius = UDim.new(0, 8)
+						insCorner.Parent = insertBtn
+						local insStroke = Instance.new("UIStroke")
+						insStroke.Color = Color3.fromRGB(255, 255, 255)
+						insStroke.Transparency = 0.86
+						insStroke.Thickness = 1
+						insStroke.Parent = insertBtn
+						insertBtn.Activated:Connect(UIThread.callback(function()
+							local steps = zs.MacroSteps or {}
+							local insertIdx = (#steps == 0) and 1 or math.clamp(tonumber(selStepIdx) or (#steps + 1), 1, #steps + 1)
+							local newStep = {
+								slot = selSlotIdx,
+								copy = selUnitNum,
+								unitNumber = selUnitNum,
+								unitIndex = selUnitNum,
+								act = (selActionKey == "upgrade") and "upg" or selActionKey,
+								action = selActionKey,
+							}
+							if selActionKey == "upgrade" and selTargetLv > 0 then
+								newStep.lvl = selTargetLv
+								newStep.targetLevel = selTargetLv
+								newStep.level = selTargetLv
+							end
+							table.insert(steps, insertIdx, newStep)
+							zs.MacroSteps = steps
+							selStepIdx = insertIdx
+							ConfigStore.MarkDirty()
+							syncUnitAndActionConstraints()
+							refreshAddonSteps(true)
+							UI:Notify({ Title = "Macro", Content = "แทรกขั้น #" .. tostring(insertIdx) .. " สำเร็จ", Duration = 2 })
+						end))
+					end
+				end
+
+				syncUnitAndActionConstraints()
+				refreshAddonSteps(true)
+			end
 			refreshMacroSummary()
 		end
 		local secWave = apRight:AddSection({ Title = "Wave Action (ออก/รีเกมตามเวฟ)", LayoutOrder = 2 })
@@ -13916,9 +15462,20 @@ function ElumiaUI.BuildApp(ctx)
 				selMode, selMap = mkA, mpA
 			end
 		end
+		local selLane = 1
+		pcall(function()
+			local laneFn = (AutoPlayVisuals and AutoPlayVisuals.GetLaneSummary) or (getgenv and getgenv().__AA_GetLaneSummary)
+			if type(laneFn) == "function" and not (GameEnv and GameEnv.IsLobby) then
+				local okL, info = pcall(laneFn)
+				if okL and type(info) == "table" then
+					local c = (tonumber(info.active) or 0) > 0 and tonumber(info.active) or tonumber(info.total)
+					if c and c >= 1 then selLane = math.clamp(c, 1, 3) end
+				end
+			end
+		end)
 		local zoneVals = { ground = 50, hill = 50, farm = 100 }
 		do
-			local okE, e0 = pcall(function() return MatchSession.GetStageZoneEntry(selMode, selMap) end)
+			local okE, e0 = pcall(function() return MatchSession.GetStageZoneEntry(selMode, selMap, selLane) end)
 			if okE and type(e0) == "table" then
 				zoneVals.ground = tonumber(e0.ground) or 50
 				zoneVals.hill = tonumber(e0.hill) or 50
@@ -13926,43 +15483,102 @@ function ElumiaUI.BuildApp(ctx)
 			end
 		end
 		local zoneModeDd, zoneMapDd = nil, nil
+		local zoneLaneLbl = nil
 		local groundZoneSl, hillZoneSl, farmZoneSl = nil, nil, nil
+		local function updateZoneLaneLabel()
+			if zoneLaneLbl then
+				zoneLaneLbl.Text = string.format("Lane %d / 3", selLane)
+			end
+		end
 		local function currentStageKeyLocal()
 			local ok, sk = pcall(function() return (Inventory.GetCurrentStageZoneKey(State.LobbyState.Mode)) end)
 			return ok and sk or "-"
 		end
 		local function editingKeyLocal()
 			if MatchSession and MatchSession.GetStageZoneKeyFor then
-				local ok, k = pcall(function() return MatchSession.GetStageZoneKeyFor(selMode, selMap) end)
+				local ok, k = pcall(function() return MatchSession.GetStageZoneKeyFor(selMode, selMap, selLane) end)
 				if ok and type(k) == "string" then return k end
 			end
-			return tostring(selMode)
+			return tostring(selMode) .. string.format(" :: %d %s", selLane, selLane == 1 and "Lane" or "Lanes")
 		end
 		local function updateZoneText()
 			pcall(function()
-				zonePara:Set({ Title = "Editing Stage Zone", Content = editingKeyLocal() })
+				local txt = editingKeyLocal()
+				local laneFn = (AutoPlayVisuals and AutoPlayVisuals.GetLaneSummary) or (getgenv and getgenv().__AA_GetLaneSummary)
+				if type(laneFn) == "function" and not (GameEnv and GameEnv.IsLobby) then
+					local okL, info = pcall(laneFn)
+					if okL and type(info) == "table" then
+						local act = tonumber(info.active) or 0
+						local tot = tonumber(info.total) or 0
+						if act > 0 then
+							txt = txt .. string.format(" • Active Lanes: %d/%d", act, tot)
+						elseif tot > 0 then
+							txt = txt .. string.format(" • Lanes: %d", tot)
+						end
+					end
+				end
+				zonePara:Set({ Title = "Editing Stage Zone", Content = txt })
 			end)
 		end
 		local function loadEntryToSliders()
 			if MatchSession and MatchSession.GetStageZoneEntry then
-				local ok, e = pcall(function() return MatchSession.GetStageZoneEntry(selMode, selMap) end)
+				local ok, e = pcall(function() return MatchSession.GetStageZoneEntry(selMode, selMap, selLane) end)
 				if ok and type(e) == "table" then
 					zoneVals.ground = tonumber(e.ground) or 50
 					zoneVals.hill = tonumber(e.hill) or 50
 					zoneVals.farm = tonumber(e.farm) or 100
 				end
 			end
+			ap.EditingZoneLane = selLane
+			ap.GroundZonePct = zoneVals.ground
+			ap.HillZonePct = zoneVals.hill
+			ap.FarmZonePct = zoneVals.farm
+			updateZoneLaneLabel()
+			isSyncingZoneUi = true
 			pcall(function() if groundZoneSl and groundZoneSl.Set then groundZoneSl:Set(zoneVals.ground, true) end end)
 			pcall(function() if hillZoneSl and hillZoneSl.Set then hillZoneSl:Set(zoneVals.hill, true) end end)
 			pcall(function() if farmZoneSl and farmZoneSl.Set then farmZoneSl:Set(zoneVals.farm, true) end end)
+			isSyncingZoneUi = false
+			if ap.ShowZonePreview == true and AutoPlayVisuals and AutoPlayVisuals.UpdateZonePreview then
+				pcall(function() AutoPlayVisuals.UpdateZonePreview() end)
+			end
 			updateZoneText()
 		end
 		local function saveZoneVals()
+			ap.EditingZoneLane = selLane
 			if MatchSession and MatchSession.SetStageZoneEntry then
-				pcall(function() return MatchSession.SetStageZoneEntry(selMode, selMap, zoneVals.ground, zoneVals.hill, zoneVals.farm) end)
+				pcall(function() return MatchSession.SetStageZoneEntry(selMode, selMap, zoneVals.ground, zoneVals.hill, zoneVals.farm, selLane) end)
 			end
+			ap.GroundZonePct = zoneVals.ground
+			ap.HillZonePct = zoneVals.hill
+			ap.FarmZonePct = zoneVals.farm
 			ConfigStore.MarkDirty()
+			if Signals and Signals.ZoneChanged then
+				pcall(function() Signals.ZoneChanged:Fire() end)
+			end
+			if ap.ShowZonePreview == true and AutoPlayVisuals and AutoPlayVisuals.UpdateZonePreview then
+				pcall(function() AutoPlayVisuals.UpdateZonePreview() end)
+			end
 			updateZoneText()
+		end
+		local function syncMapDropdownVisibility(mOpts)
+			local hasMaps = (type(mOpts) == "table" and #mOpts > 1)
+			if zoneMapDd and type(zoneMapDd.SetVisible) == "function" then
+				pcall(zoneMapDd.SetVisible, zoneMapDd, hasMaps)
+			end
+			return hasMaps
+		end
+		local function ensureCurrentMapInOptions(opts, mode)
+			local list = (type(opts) == "table") and opts or {}
+			local curMk, curMp = activeModeAndMapLocal()
+			if mode == curMk and type(curMp) == "string" and curMp ~= "" and curMp ~= "Mode Default (All Maps)" then
+				if #list == 0 then
+					list = { "Mode Default (All Maps)", curMp }
+				elseif not table.find(list, curMp) then
+					table.insert(list, 2, curMp)
+				end
+			end
+			return list, curMk, curMp
 		end
 		zoneModeDd = secZone:AddDropdown({
 			Title = "Stage Zone Mode",
@@ -13971,29 +15587,41 @@ function ElumiaUI.BuildApp(ctx)
 			Callback = function(v)
 				if isSyncingZoneUi then return end
 				selMode = tostring(v or "Story")
-				local mOpts = nil
+				local mOpts = {}
 				if MatchSession and MatchSession.ListStageZoneMaps then
 					local okL, opts = pcall(function() return MatchSession.ListStageZoneMaps(selMode) end)
 					if okL and type(opts) == "table" then mOpts = opts end
 				end
-				local curMk, curMp = activeModeAndMapLocal()
-				selMap = (selMode == curMk and mOpts and table.find(mOpts, curMp)) and curMp or ((mOpts and mOpts[1]) or "Mode Default (All Maps)")
-				if zoneMapDd and zoneMapDd.SetValues and mOpts and #mOpts > 0 then
-					pcall(function() zoneMapDd:SetValues(mOpts, selMap) end)
+				local curMk, curMp
+				mOpts, curMk, curMp = ensureCurrentMapInOptions(mOpts, selMode)
+				local hasMaps = syncMapDropdownVisibility(mOpts)
+				if hasMaps then
+					selMap = (selMode == curMk and table.find(mOpts, curMp)) and curMp or mOpts[1]
+					if zoneMapDd and zoneMapDd.SetValues then
+						pcall(function() zoneMapDd:SetValues(mOpts, selMap) end)
+					end
+				else
+					selMap = "Mode Default (All Maps)"
 				end
 				loadEntryToSliders()
 			end,
 		})
+		local initialZoneMaps = {}
+		if MatchSession and MatchSession.ListStageZoneMaps then
+			local okL, opts = pcall(function() return MatchSession.ListStageZoneMaps(selMode) end)
+			if okL and type(opts) == "table" then initialZoneMaps = opts end
+		end
+		do
+			local initCurMk, initCurMp
+			initialZoneMaps, initCurMk, initCurMp = ensureCurrentMapInOptions(initialZoneMaps, selMode)
+			if selMode == initCurMk and type(initCurMp) == "string" and initCurMp ~= "" and initCurMp ~= "Mode Default (All Maps)" then
+				selMap = initCurMp
+			end
+		end
 		zoneMapDd = secZone:AddDropdown({
 			Title = "Stage Zone Map",
-			Options = (function()
-				if MatchSession and MatchSession.ListStageZoneMaps then
-					local okL, opts = pcall(function() return MatchSession.ListStageZoneMaps(selMode) end)
-					if okL and type(opts) == "table" and #opts > 0 then return opts end
-				end
-				return { "Mode Default (All Maps)" }
-			end)(),
-			Default = selMap,
+			Options = (#initialZoneMaps > 1) and initialZoneMaps or { "Mode Default (All Maps)" },
+			Default = (#initialZoneMaps > 1 and table.find(initialZoneMaps, selMap)) and selMap or "Mode Default (All Maps)",
 			Searchable = true,
 			Callback = function(v)
 				if isSyncingZoneUi then return end
@@ -14001,6 +15629,76 @@ function ElumiaUI.BuildApp(ctx)
 				loadEntryToSliders()
 			end,
 		})
+		syncMapDropdownVisibility(initialZoneMaps)
+		do
+			local parentFrame = secZone and secZone._raw and secZone._raw.section
+			if parentFrame then
+				local laneRow = Instance.new("Frame")
+				laneRow.Name = "ZoneLaneNavRow"
+				laneRow.BackgroundTransparency = 1
+				laneRow.Size = UDim2.new(1, 0, 0, 34)
+				laneRow.Parent = parentFrame
+
+				local function makeLaneNavBtn(text, pos, anchor)
+					local btn = Instance.new("TextButton")
+					btn.Size = UDim2.new(0, 38, 1, 0)
+					btn.Position = pos
+					btn.AnchorPoint = anchor
+					btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+					btn.BackgroundTransparency = 0.94
+					btn.BorderSizePixel = 0
+					btn.Text = text
+					btn.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+					btn.TextSize = 14
+					btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+					btn.AutoButtonColor = true
+					btn.Parent = laneRow
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0, 8)
+					corner.Parent = btn
+					local stroke = Instance.new("UIStroke")
+					stroke.Color = Color3.fromRGB(255, 255, 255)
+					stroke.Transparency = 0.86
+					stroke.Thickness = 1
+					stroke.Parent = btn
+					return btn
+				end
+
+				local prevLaneBtn = makeLaneNavBtn("<", UDim2.fromScale(0, 0), Vector2.new(0, 0))
+				local nextLaneBtn = makeLaneNavBtn(">", UDim2.fromScale(1, 0), Vector2.new(1, 0))
+
+				local midLaneLbl = Instance.new("TextLabel")
+				midLaneLbl.Name = "ZoneLaneNavLabel"
+				midLaneLbl.Size = UDim2.new(1, -84, 1, 0)
+				midLaneLbl.Position = UDim2.fromOffset(42, 0)
+				midLaneLbl.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				midLaneLbl.BackgroundTransparency = 0.96
+				midLaneLbl.BorderSizePixel = 0
+				midLaneLbl.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+				midLaneLbl.TextSize = 13
+				midLaneLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+				midLaneLbl.Text = string.format("Lane %d / 3", selLane)
+				midLaneLbl.Parent = laneRow
+				local midCorner = Instance.new("UICorner")
+				midCorner.CornerRadius = UDim.new(0, 8)
+				midCorner.Parent = midLaneLbl
+				local midStroke = Instance.new("UIStroke")
+				midStroke.Color = Color3.fromRGB(255, 255, 255)
+				midStroke.Transparency = 0.9
+				midStroke.Thickness = 1
+				midStroke.Parent = midLaneLbl
+				zoneLaneLbl = midLaneLbl
+
+				prevLaneBtn.Activated:Connect(UIThread.callback(function()
+					selLane = (selLane <= 1) and 3 or (selLane - 1)
+					loadEntryToSliders()
+				end))
+				nextLaneBtn.Activated:Connect(UIThread.callback(function()
+					selLane = (selLane >= 3) and 1 or (selLane + 1)
+					loadEntryToSliders()
+				end))
+			end
+		end
 		groundZoneSl = secZone:AddSlider({
 			Title = "Ground Zone % (0 = Spawn, 100 = Base)",
 			Min = 0,
@@ -14037,19 +15735,28 @@ function ElumiaUI.BuildApp(ctx)
 				saveZoneVals()
 			end,
 		})
+		local lastSyncedLiveStageKey = tostring(selMode) .. " :: " .. tostring(selMap)
 		local function refreshZoneSliders()
-			-- แบบต้นฉบับ: ZoneChanged ทีไร ตัวแก้ไขตามไปโหมด/ด่านปัจจุบันเสมอ แล้วโหลดค่าสไลเดอร์ของตัวนั้น
+			-- ปรับเป็นตามด่านเฉพาะรอบแรกหรือเมื่อเปลี่ยนแมพ/โหมดจริงเท่านั้น เพื่อไม่ให้เด้งกลับตอนผู้ใช้กำลังแก้ไขด่านอื่น
 			local mk, mp = activeModeAndMapLocal()
-			selMode, selMap = mk, mp
-			isSyncingZoneUi = true
-			pcall(function() if zoneModeDd and zoneModeDd.Set then zoneModeDd:Set(selMode, true) end end)
-			if zoneMapDd and zoneMapDd.SetValues and MatchSession and MatchSession.ListStageZoneMaps then
-				local okL, opts = pcall(function() return MatchSession.ListStageZoneMaps(selMode) end)
-				if okL and type(opts) == "table" and #opts > 0 then
+			local liveKey = tostring(mk) .. " :: " .. tostring(mp)
+			if liveKey ~= lastSyncedLiveStageKey then
+				lastSyncedLiveStageKey = liveKey
+				selMode, selMap = mk, mp
+				isSyncingZoneUi = true
+				pcall(function() if zoneModeDd and zoneModeDd.Set then zoneModeDd:Set(selMode, true) end end)
+				local opts = {}
+				if MatchSession and MatchSession.ListStageZoneMaps then
+					local okL, res = pcall(function() return MatchSession.ListStageZoneMaps(selMode) end)
+					if okL and type(res) == "table" then opts = res end
+				end
+				opts = ensureCurrentMapInOptions(opts, selMode)
+				local hasMaps = syncMapDropdownVisibility(opts)
+				if hasMaps and zoneMapDd and zoneMapDd.SetValues then
 					pcall(function() zoneMapDd:SetValues(opts, selMap) end)
 				end
+				isSyncingZoneUi = false
 			end
-			isSyncingZoneUi = false
 			loadEntryToSliders()
 		end
 		pcall(function()
@@ -15270,34 +16977,167 @@ function ElumiaUI.BuildApp(ctx)
 	do
 		local csLeft, csRight = cardsSkillsTab:AddTwoColumns()
 
-		-- Auto Modifier (Cards v2)
+		-- Auto Modifier (Cards v2 — Safe / Balanced / Greedy)
 		local secMod = csLeft:AddSection({ Title = "Auto Modifier (Cards)" })
 		local am = State.AutoModifierState
-		local cardList = (State.Constants and State.Constants.MODIFIER_CARD_LIST) or {}
-		local safeDefaults = (State.Constants and State.Constants.SMART_SAFE_MODIFIER_PRIORITIES) or {}
-		local selectedCard = cardList[1] or "Cooldown II"
-		local prioSliderRef, amtSliderRef = nil, nil
-		local syncingCardSliders = false
+		local lastDecisionPara = nil
+
+		local function normCardMode(m)
+			local s = tostring(m or "Safe")
+			if s == "Safe" or s == "Safe Clear" or s == "Smart ROI" or s == "Safe Push" then return "Safe" end
+			if s == "Balanced" or s == "Smart Farm" or s == "Secret Rate Boost" then return "Balanced" end
+			if s == "Greedy" or s == "Greedy Farm" then return "Greedy" end
+			return "Safe"
+		end
+		am.StrategyMode = normCardMode(am.StrategyMode)
+
+		local function refreshCardSummary()
+			if lastDecisionPara then
+				pcall(function()
+					lastDecisionPara:Set({
+						Content = string.format("โหมด: %s | ล่าสุด: %s", tostring(am.StrategyMode or "Safe"), tostring(State.LastPickedCardText or "None")),
+					})
+				end)
+			end
+		end
 
 		secMod:AddToggle({
 			Title = "Enable Auto Modifier",
-			Description = "Automatically pick Roguelike modifier cards using CardDecisionEngine v2",
+			Description = "เลือกการ์ดอัตโนมัติตามโหมด Safe / Balanced / Greedy",
 			Default = am.Enable == true,
 			Callback = function(v)
 				am.Enable = (v == true)
 				ConfigStore.MarkDirty()
 			end,
 		})
-		secMod:AddDropdown({
-			Title = "Card Mode",
-			Description = "Safe Clear: win Wave 50 · Smart Farm: balance rewards & risk · Custom / Priority: exact user list",
-			Options = { "Safe Clear", "Smart Farm", "Custom / Priority" },
-			Default = am.StrategyMode or "Safe Clear",
-			Callback = function(v)
-				am.StrategyMode = tostring(v)
-				ConfigStore.MarkDirty()
-			end,
-		})
+		do
+			local MODE_DESCS = {
+				Safe = "Safe: avoids tough enemy curses for the most reliable clears.",
+				Balanced = "Balanced: grabs Star Remnants when safe, skips dangerous curses.",
+				Greedy = "Greedy: maximizes Star Remnants & Pearl multipliers (harder waves).",
+			}
+			local MODE_DEFS = {
+				{ id = "Safe", label = "Safe", activeColor = Color3.fromRGB(46, 160, 88) },
+				{ id = "Balanced", label = "Balanced", activeColor = Color3.fromRGB(204, 152, 34) },
+				{ id = "Greedy", label = "Greedy", activeColor = Color3.fromRGB(210, 42, 42) },
+			}
+
+			local host = secMod._raw and secMod._raw.section
+			if host then
+				local wrap = Instance.new("Frame")
+				wrap.Name = "WaveCardPick"
+				wrap.BackgroundTransparency = 1
+				wrap.Size = UDim2.new(1, 0, 0, 0)
+				wrap.AutomaticSize = Enum.AutomaticSize.Y
+				wrap.Parent = host
+
+				local wrapLayout = Instance.new("UIListLayout")
+				wrapLayout.FillDirection = Enum.FillDirection.Vertical
+				wrapLayout.Padding = UDim.new(0, 5)
+				wrapLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				wrapLayout.Parent = wrap
+
+				local titleLbl = Instance.new("TextLabel")
+				titleLbl.Name = "Title"
+				titleLbl.BackgroundTransparency = 1
+				titleLbl.Size = UDim2.new(1, 0, 0, 16)
+				titleLbl.LayoutOrder = 1
+				titleLbl.Font = Enum.Font.GothamBold
+				titleLbl.TextSize = 13
+				titleLbl.TextColor3 = Color3.fromRGB(235, 238, 245)
+				titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+				titleLbl.Text = "Wave Card Pick:"
+				titleLbl.Parent = wrap
+
+				local pillRow = Instance.new("Frame")
+				pillRow.Name = "Pills"
+				pillRow.BackgroundTransparency = 1
+				pillRow.Size = UDim2.new(1, 0, 0, 28)
+				pillRow.LayoutOrder = 2
+				pillRow.Parent = wrap
+
+				local pillLayout = Instance.new("UIListLayout")
+				pillLayout.FillDirection = Enum.FillDirection.Horizontal
+				pillLayout.Padding = UDim.new(0, 6)
+				pillLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+				pillLayout.Parent = pillRow
+
+				local descLbl = Instance.new("TextLabel")
+				descLbl.Name = "Description"
+				descLbl.BackgroundTransparency = 1
+				descLbl.Size = UDim2.new(1, 0, 0, 0)
+				descLbl.AutomaticSize = Enum.AutomaticSize.Y
+				descLbl.LayoutOrder = 3
+				descLbl.Font = Enum.Font.Gotham
+				descLbl.TextSize = 11
+				descLbl.TextWrapped = true
+				descLbl.TextColor3 = Color3.fromRGB(180, 185, 198)
+				descLbl.TextXAlignment = Enum.TextXAlignment.Left
+				descLbl.Text = MODE_DESCS[am.StrategyMode] or MODE_DESCS.Safe
+				descLbl.Parent = wrap
+
+				local pillRefs = {}
+				local function stylePills()
+					local activeId = normCardMode(am.StrategyMode)
+					for _, def in ipairs(MODE_DEFS) do
+						local ref = pillRefs[def.id]
+						if ref then
+							local isActive = (def.id == activeId)
+							ref.btn.BackgroundColor3 = isActive and def.activeColor or Color3.fromRGB(38, 40, 46)
+							ref.btn.BackgroundTransparency = isActive and 0.05 or 0.15
+							ref.btn.TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 210, 220)
+							ref.stroke.Color = isActive and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(90, 95, 108)
+							ref.stroke.Thickness = isActive and 1.6 or 1
+							ref.stroke.Transparency = isActive and 0.05 or 0.45
+						end
+					end
+					descLbl.Text = MODE_DESCS[activeId] or MODE_DESCS.Safe
+					refreshCardSummary()
+				end
+
+				for idx, def in ipairs(MODE_DEFS) do
+					local btn = Instance.new("TextButton")
+					btn.Name = def.id
+					btn.AutoButtonColor = true
+					btn.Size = UDim2.new(1 / 3, -4, 1, 0)
+					btn.LayoutOrder = idx
+					btn.Font = Enum.Font.GothamBold
+					btn.TextSize = 12
+					btn.Text = def.label
+					btn.BorderSizePixel = 0
+					btn.Parent = pillRow
+
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0, 6)
+					corner.Parent = btn
+
+					local stroke = Instance.new("UIStroke")
+					stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+					stroke.Parent = btn
+
+					pillRefs[def.id] = { btn = btn, stroke = stroke }
+					btn.MouseButton1Click:Connect(function()
+						am.StrategyMode = def.id
+						ConfigStore.MarkDirty()
+						stylePills()
+					end)
+				end
+
+				stylePills()
+			else
+				secMod:AddDropdown({
+					Title = "Wave Card Pick",
+					Options = { "Safe", "Balanced", "Greedy" },
+					Default = am.StrategyMode,
+					Callback = function(v)
+						am.StrategyMode = normCardMode(v)
+						ConfigStore.MarkDirty()
+						refreshCardSummary()
+					end,
+				})
+			end
+		end
 		secMod:AddToggle({
 			Title = "Prefer Star Golem",
 			Description = "Always prioritize Star Golem cards (Tier S)",
@@ -15307,78 +17147,15 @@ function ElumiaUI.BuildApp(ctx)
 				ConfigStore.MarkDirty()
 			end,
 		})
-		secMod:AddSlider({
-			Title = "Smart Farm Max Wave",
-			Description = "Switch Smart Farm to Safe Clear after this wave (0 = never)",
-			Min = 0,
-			Max = 50,
-			Increment = 5,
-			Suffix = "w",
-			Default = tonumber(am.SmartFarmMaxWave) or 35,
-			Callback = function(v)
-				am.SmartFarmMaxWave = math.clamp(math.floor(v + 0.5), 0, 50)
-				ConfigStore.MarkDirty()
-			end,
-		})
-		local lastDecisionPara = secMod:AddParagraph({
+		lastDecisionPara = secMod:AddParagraph({
 			Title = "Last Decision",
-			Content = tostring(State.LastPickedCardText or "None"),
+			Content = string.format("โหมด: %s | ล่าสุด: %s", tostring(am.StrategyMode or "Safe"), tostring(State.LastPickedCardText or "None")),
 		})
 		State.AutoModifierStatusCallback = function(txt)
-			pcall(function()
-				lastDecisionPara:Set({ Content = tostring(txt) })
-			end)
+			State.LastPickedCardText = tostring(txt)
+			refreshCardSummary()
 		end
-		secMod:AddDropdown({
-			Title = "Card to Edit (Custom / Ban / Cap)",
-			Options = cardList,
-			Default = selectedCard,
-			Searchable = true,
-			Callback = function(v)
-				selectedCard = tostring(v)
-				syncingCardSliders = true
-				if prioSliderRef then pcall(prioSliderRef.Set, prioSliderRef, tonumber(am.Prioritize[selectedCard]) or 0) end
-				if amtSliderRef then pcall(amtSliderRef.Set, amtSliderRef, tonumber(am.Amount[selectedCard]) or 0) end
-				syncingCardSliders = false
-			end,
-		})
-		prioSliderRef = secMod:AddSlider({
-			Title = "Priority (0 = Ban in Custom)",
-			Min = 0,
-			Max = 100,
-			Increment = 1,
-			Default = tonumber(am.Prioritize[selectedCard]) or 0,
-			Callback = function(v)
-				if syncingCardSliders then return end
-				am.Prioritize[selectedCard] = math.clamp(math.floor(v + 0.5), 0, 100)
-				ConfigStore.MarkDirty()
-			end,
-		})
-		amtSliderRef = secMod:AddSlider({
-			Title = "Max Amount (0 = Unlimited)",
-			Min = 0,
-			Max = 10,
-			Increment = 1,
-			Default = tonumber(am.Amount[selectedCard]) or 0,
-			Callback = function(v)
-				if syncingCardSliders then return end
-				am.Amount[selectedCard] = math.clamp(math.floor(v + 0.5), 0, 10)
-				ConfigStore.MarkDirty()
-			end,
-		})
-		secMod:AddButton({
-			Title = "Reset Safe Defaults",
-			Callback = function()
-				for k, val in pairs(safeDefaults) do
-					am.Prioritize[k] = val
-				end
-				syncingCardSliders = true
-				if prioSliderRef then pcall(prioSliderRef.Set, prioSliderRef, tonumber(am.Prioritize[selectedCard]) or 0) end
-				syncingCardSliders = false
-				ConfigStore.MarkDirty()
-				UI:Notify({ Title = "Auto Modifier", Content = "Reset card priorities to Safe Defaults", Type = "Success", Duration = 2.5 })
-			end,
-		})
+
 		secMod:AddButton({
 			Title = "Reset Picked Counts",
 			Callback = function()
@@ -15456,79 +17233,189 @@ function ElumiaUI.BuildApp(ctx)
 		-- Smart Auto Ability + Buff + Homura + Illusionist + Explosion
 		local secAb = csRight:AddSection({ Title = "Smart Auto Ability" })
 		local sa = State.SmartAbilityState
+		sa.UnitRules = (type(sa.UnitRules) == "table") and sa.UnitRules or {}
 		local skillUnitList = GameCatalog.GetActiveSkillUnits and GameCatalog.GetActiveSkillUnits() or {}
-		local unitNames = {}
-		local unitSkillsByName = {}
+		local unitLabels = {}
+		local unitByLabel = {}
 		for _, u in ipairs(skillUnitList) do
-			if type(u) == "table" and u.name then
-				table.insert(unitNames, u.name)
-				unitSkillsByName[u.name] = u.skills or { u.skill or "Active" }
+			if type(u) == "table" and (u.label or u.name or u.id) then
+				local label = tostring(u.label or u.name or u.id)
+				local uid = tostring(u.id or u.name or label)
+				local skillNames = {}
+				local skillIdByName = {}
+				local rawSkills = (type(u.skills) == "table") and u.skills or { u.skill or "Active" }
+				for _, s in ipairs(rawSkills) do
+					local sName, sId
+					if type(s) == "table" then
+						sName = tostring(s.name or s.id or "Active")
+						sId = tostring(s.id or "")
+					else
+						sName = tostring(s)
+						sId = ""
+					end
+					if sName ~= "" and skillIdByName[sName] == nil then
+						table.insert(skillNames, sName)
+						skillIdByName[sName] = sId
+					end
+				end
+				if #skillNames == 0 then
+					skillNames = { "Active" }
+					skillIdByName["Active"] = ""
+				end
+				if not unitByLabel[label] then
+					table.insert(unitLabels, label)
+					unitByLabel[label] = {
+						id = uid,
+						skillNames = skillNames,
+						skillIdByName = skillIdByName,
+					}
+				end
 			end
 		end
-		if #unitNames == 0 then unitNames = { "None" } end
-		local selAbUnit = unitNames[1]
-		local selAbSkill = (unitSkillsByName[selAbUnit] and unitSkillsByName[selAbUnit][1]) or "Active"
-
-		local function getRule(uName, sName)
-			sa.UnitRules[uName] = sa.UnitRules[uName] or {}
-			sa.UnitRules[uName][sName] = sa.UnitRules[uName][sName] or { Enabled = false, TriggerMode = "Enemy in Range", TargetType = "Any (Mob + Boss)", MinWave = 0 }
-			return sa.UnitRules[uName][sName]
+		local selAbUnit = nil
+		local function getAbEntry(uLabel)
+			if type(uLabel) ~= "string" or uLabel == "" then return nil end
+			return unitByLabel[uLabel]
 		end
+		local function getRule(uLabel)
+			local entry = getAbEntry(uLabel)
+			if not entry then return nil end
+			local uid = entry.id
+			local existing = sa.UnitRules[uid]
+			if type(existing) ~= "table" or (existing.Enabled == nil and existing.SkillId == nil and existing.TriggerMode == nil and existing.EnemyTarget == nil and existing.Wave == nil) then
+				sa.UnitRules[uid] = {
+					Enabled = false,
+					SkillId = "",
+					SkillName = "",
+					TriggerMode = sa.TriggerMode or "Enemy in Range",
+					EnemyTarget = sa.TargetType or "Any (Mob + Boss)",
+					Wave = tonumber(sa.MinWave) or 0,
+				}
+			end
+			return sa.UnitRules[uid]
+		end
+		local function pickInitialSkillName(uLabel)
+			local entry = getAbEntry(uLabel)
+			if not entry then return nil end
+			local r = getRule(uLabel)
+			local sOpts = entry.skillNames or { "Active" }
+			if r and type(r.SkillName) == "string" and r.SkillName ~= "" and entry.skillIdByName[r.SkillName] ~= nil then
+				return r.SkillName
+			end
+			if r and type(r.SkillId) == "string" and r.SkillId ~= "" then
+				for _, sn in ipairs(sOpts) do
+					if entry.skillIdByName[sn] == r.SkillId then
+						return sn
+					end
+				end
+			end
+			return sOpts[1] or "Active"
+		end
+		local selAbSkill = nil
 
 		local abEnableTog, abSkillDd, abTrigDd, abTargetDd, abWaveSl
 		local function loadAbRule()
-			local r = getRule(selAbUnit, selAbSkill)
+			local r = getRule(selAbUnit)
+			if not r then
+				if abEnableTog then abEnableTog:Set(false, true) end
+				if abTrigDd then abTrigDd:Set(sa.TriggerMode or "Enemy in Range", true) end
+				if abTargetDd then abTargetDd:Set(sa.TargetType or "Any (Mob + Boss)", true) end
+				if abWaveSl then abWaveSl:Set(tonumber(sa.MinWave) or 0, true) end
+				return
+			end
 			if abEnableTog then abEnableTog:Set(r.Enabled == true, true) end
-			if abTrigDd then abTrigDd:Set(r.TriggerMode or "Enemy in Range", true) end
-			if abTargetDd then abTargetDd:Set(r.TargetType or "Any (Mob + Boss)", true) end
-			if abWaveSl then abWaveSl:Set(tonumber(r.MinWave) or 0, true) end
+			if abTrigDd then abTrigDd:Set(r.TriggerMode or sa.TriggerMode or "Enemy in Range", true) end
+			if abTargetDd then abTargetDd:Set(r.EnemyTarget or sa.TargetType or "Any (Mob + Boss)", true) end
+			if abWaveSl then abWaveSl:Set(tonumber(r.Wave) or tonumber(sa.MinWave) or 0, true) end
 		end
 
 		secAb:AddDropdown({
 			Title = "Active Skill Units",
-			Options = unitNames,
-			Default = selAbUnit,
+			Options = unitLabels,
+			Default = nil,
 			Searchable = true,
 			Callback = function(v)
+				if v == nil or v == "" or not unitByLabel[tostring(v)] then
+					selAbUnit = nil
+					selAbSkill = nil
+					if abSkillDd then
+						abSkillDd:SetValues({}, nil)
+						if abSkillDd.SetVisible then abSkillDd:SetVisible(false) end
+					end
+					loadAbRule()
+					return
+				end
 				selAbUnit = tostring(v)
-				local sOpts = unitSkillsByName[selAbUnit] or { "Active" }
-				selAbSkill = sOpts[1] or "Active"
-				if abSkillDd then abSkillDd:SetValues(sOpts, selAbSkill) end
+				local entry = getAbEntry(selAbUnit)
+				local sOpts = entry.skillNames or { "Active" }
+				selAbSkill = pickInitialSkillName(selAbUnit)
+				local r = getRule(selAbUnit)
+				if r then
+					r.SkillName = selAbSkill
+					r.SkillId = entry.skillIdByName[selAbSkill] or ""
+				end
+				if abSkillDd then
+					abSkillDd:SetValues(sOpts, selAbSkill)
+					if abSkillDd.SetVisible then abSkillDd:SetVisible(true) end
+				end
 				loadAbRule()
 			end,
 		})
 		abSkillDd = secAb:AddDropdown({
 			Title = "Skill Name",
-			Options = unitSkillsByName[selAbUnit] or { "Active" },
-			Default = selAbSkill,
+			Options = {},
+			Default = nil,
 			Callback = function(v)
+				if not selAbUnit or v == nil or v == "" then return end
+				local entry = getAbEntry(selAbUnit)
+				local r = getRule(selAbUnit)
+				if not entry or not r then return end
 				selAbSkill = tostring(v)
-				loadAbRule()
+				r.SkillName = selAbSkill
+				r.SkillId = entry.skillIdByName[selAbSkill] or ""
+				ConfigStore.MarkDirty()
 			end,
 		})
+		if abSkillDd and abSkillDd.SetVisible then
+			abSkillDd:SetVisible(false)
+		end
 		abEnableTog = secAb:AddToggle({
 			Title = "Enable Auto Skill (Selected Unit)",
-			Default = getRule(selAbUnit, selAbSkill).Enabled == true,
+			Default = false,
 			Callback = function(v)
-				getRule(selAbUnit, selAbSkill).Enabled = (v == true)
+				if not selAbUnit then return end
+				local r = getRule(selAbUnit)
+				local entry = getAbEntry(selAbUnit)
+				if not r or not entry then return end
+				r.Enabled = (v == true)
+				if selAbSkill and (r.SkillName == nil or r.SkillName == "") then
+					r.SkillName = selAbSkill
+					r.SkillId = entry.skillIdByName[selAbSkill] or ""
+				end
 				ConfigStore.MarkDirty()
 			end,
 		})
 		abTrigDd = secAb:AddDropdown({
 			Title = "Target Mode",
 			Options = { "Enemy in Range", "Wave", "Cooldown" },
-			Default = getRule(selAbUnit, selAbSkill).TriggerMode or "Enemy in Range",
+			Default = sa.TriggerMode or "Enemy in Range",
 			Callback = function(v)
-				getRule(selAbUnit, selAbSkill).TriggerMode = tostring(v)
+				if not selAbUnit then return end
+				local r = getRule(selAbUnit)
+				if not r then return end
+				r.TriggerMode = tostring(v)
 				ConfigStore.MarkDirty()
 			end,
 		})
 		abTargetDd = secAb:AddDropdown({
 			Title = "Enemy Target",
 			Options = { "Any (Mob + Boss)", "Boss Only" },
-			Default = getRule(selAbUnit, selAbSkill).TargetType or "Any (Mob + Boss)",
+			Default = sa.TargetType or "Any (Mob + Boss)",
 			Callback = function(v)
-				getRule(selAbUnit, selAbSkill).TargetType = tostring(v)
+				if not selAbUnit then return end
+				local r = getRule(selAbUnit)
+				if not r then return end
+				r.EnemyTarget = tostring(v)
 				ConfigStore.MarkDirty()
 			end,
 		})
@@ -15537,9 +17424,12 @@ function ElumiaUI.BuildApp(ctx)
 			Min = 0,
 			Max = 100,
 			Increment = 1,
-			Default = tonumber(getRule(selAbUnit, selAbSkill).MinWave) or 0,
+			Default = tonumber(sa.MinWave) or 0,
 			Callback = function(v)
-				getRule(selAbUnit, selAbSkill).MinWave = math.clamp(math.floor(v + 0.5), 0, 100)
+				if not selAbUnit then return end
+				local r = getRule(selAbUnit)
+				if not r then return end
+				r.Wave = math.clamp(math.floor(v + 0.5), 0, 100)
 				ConfigStore.MarkDirty()
 			end,
 		})
@@ -17069,7 +18959,10 @@ end
 			Callback = function(v) MiscService.SetAutoClosePopups(v == true); ConfigStore.MarkDirty() end,
 		})
 
-		local secPerf = mRight:AddSection({ Title = "Performance & AFK" })
+		local uiSettingsTab = (Window and type(Window.GetSettingsTab) == "function") and Window:GetSettingsTab() or nil
+		local secPerf = (Window and type(Window.GetSettingsMainSection) == "function" and Window:GetSettingsMainSection())
+			or (uiSettingsTab and uiSettingsTab:AddSection({ Title = "Performance & AFK", Side = "Right" }))
+			or mRight:AddSection({ Title = "Performance & AFK" })
 		local blackScreenToggleApi = secPerf:AddToggle({
 			Title = "Black Screen",
 			Description = "Black AFK overlay & disable 3D rendering to save GPU",
@@ -17121,6 +19014,7 @@ end
 			Default = tonumber(ms.MemoryCleanIntervalMin) or 5,
 			Callback = function(v) ms.MemoryCleanIntervalMin = math.clamp(math.floor(v + 0.5), 1, 30); ConfigStore.MarkDirty() end,
 		})
+		secPerf = mRight:AddSection({ Title = "Graphics & FPS" })
 		secPerf:AddToggle({
 			Title = "Low Graphics (FPS Boost)",
 			Default = ms.LowGraphics == true,
