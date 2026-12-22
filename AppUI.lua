@@ -11,7 +11,7 @@ return function(UI, ctx)
 	local UserInputService = game:GetService("UserInputService")
 	local Workspace = game:GetService("Workspace")
 	local LocalPlayer = Players.LocalPlayer
-	if type(UI.SetFolder) == "function" then pcall(UI.SetFolder, UI, "ElumiasTest") end
+	if type(UI.SetFolder) == "function" then pcall(UI.SetFolder, UI, tostring(ctx.ConfigDir or "ElumiasHub")) end
 	local Services = ctx.Services
 	local Env = ctx.Env
 	local Lifecycle = ctx.Lifecycle
@@ -8869,6 +8869,115 @@ end
 			Suffix = " min",
 			Default = tonumber(ms.MemoryCleanIntervalMin) or 5,
 			Callback = function(v) ms.MemoryCleanIntervalMin = math.clamp(math.floor(v + 0.5), 1, 30); ConfigStore.MarkDirty() end,
+		})
+		secPerf:AddButton({
+			Title = "รีเซ็ต Config เป็นค่าเริ่มต้น",
+			Description = "ลบการตั้งค่าและ Macro ทั้งหมดเพื่อสร้างไฟล์ค่าเริ่มต้นใหม่",
+			Callback = function()
+				local hostGui = Window and (Window.ScreenGui or Window.Gui)
+				if not hostGui then
+					local cg = game:GetService("CoreGui")
+					hostGui = cg:FindFirstChild("__ElumiaUIGui") or cg:FindFirstChild("ElumiaUIOverlay") or LocalPlayer:FindFirstChildOfClass("PlayerGui")
+				end
+				if not hostGui then return end
+				local oldOv = hostGui:FindFirstChild("ConfigResetConfirmOverlay")
+				if oldOv then pcall(function() oldOv:Destroy() end) end
+
+				local ov = Instance.new("TextButton")
+				ov.Name = "ConfigResetConfirmOverlay"
+				ov.Size = UDim2.fromScale(1, 1)
+				ov.Position = UDim2.fromScale(0, 0)
+				ov.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+				ov.BackgroundTransparency = 0.45
+				ov.BorderSizePixel = 0
+				ov.Text = ""
+				ov.AutoButtonColor = false
+				ov.ZIndex = 2000
+				ov.Parent = hostGui
+
+				local card = Instance.new("Frame")
+				card.AnchorPoint = Vector2.new(0.5, 0.5)
+				card.Position = UDim2.fromScale(0.5, 0.5)
+				card.Size = UDim2.fromOffset(320, 158)
+				card.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+				card.BorderSizePixel = 0
+				card.ZIndex = 2001
+				card.Parent = ov
+				local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 12); cc.Parent = card
+				local cs = Instance.new("UIStroke"); cs.Color = Color3.fromRGB(239, 68, 68); cs.Thickness = 1.5; cs.Transparency = 0.1; cs.Parent = card
+
+				local tl = Instance.new("TextLabel")
+				tl.BackgroundTransparency = 1
+				tl.Position = UDim2.fromOffset(16, 14)
+				tl.Size = UDim2.new(1, -32, 0, 24)
+				tl.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+				tl.TextSize = 15
+				tl.TextColor3 = Color3.fromRGB(248, 113, 113)
+				tl.TextXAlignment = Enum.TextXAlignment.Left
+				tl.Text = "⚠ คำเตือน: รีเซ็ต Config ทั้งหมด"
+				tl.ZIndex = 2002
+				tl.Parent = card
+
+				local bl = Instance.new("TextLabel")
+				bl.BackgroundTransparency = 1
+				bl.Position = UDim2.fromOffset(16, 44)
+				bl.Size = UDim2.new(1, -32, 0, 52)
+				bl.FontFace = Font.new(assets.interFont, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+				bl.TextSize = 13
+				bl.TextColor3 = Color3.fromRGB(228, 228, 234)
+				bl.TextXAlignment = Enum.TextXAlignment.Left
+				bl.TextYAlignment = Enum.TextYAlignment.Top
+				bl.TextWrapped = true
+				bl.Text = "ต้องการรีเซ็ตการตั้งค่าและ Macro ทั้งหมดกลับเป็นค่าเริ่มต้นหรือไม่?"
+				bl.ZIndex = 2002
+				bl.Parent = card
+
+				local cancelBtn = Instance.new("TextButton")
+				cancelBtn.Size = UDim2.new(0.5, -20, 0, 34)
+				cancelBtn.Position = UDim2.new(0, 16, 1, -48)
+				cancelBtn.BackgroundColor3 = Color3.fromRGB(48, 48, 56)
+				cancelBtn.BorderSizePixel = 0
+				cancelBtn.FontFace = Font.new(assets.interFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+				cancelBtn.TextSize = 13
+				cancelBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
+				cancelBtn.Text = "ยกเลิก"
+				cancelBtn.ZIndex = 2002
+				cancelBtn.Parent = card
+				local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 8); cbc.Parent = cancelBtn
+
+				local okBtn = Instance.new("TextButton")
+				okBtn.Size = UDim2.new(0.5, -20, 0, 34)
+				okBtn.Position = UDim2.new(0.5, 4, 1, -48)
+				okBtn.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+				okBtn.BorderSizePixel = 0
+				okBtn.FontFace = Font.new(assets.interFont, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+				okBtn.TextSize = 13
+				okBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+				okBtn.Text = "ยืนยันรีเซ็ต"
+				okBtn.ZIndex = 2002
+				okBtn.Parent = card
+				local obc = Instance.new("UICorner"); obc.CornerRadius = UDim.new(0, 8); obc.Parent = okBtn
+
+				local function closeOv()
+					if ov and ov.Parent then pcall(function() ov:Destroy() end) end
+				end
+				ov.Activated:Connect(UIThread.callback(closeOv))
+				cancelBtn.Activated:Connect(UIThread.callback(closeOv))
+				okBtn.Activated:Connect(UIThread.callback(function()
+					closeOv()
+					local ok, msg = false, "ไม่พบ ConfigStore.ResetToDefaults"
+					if ConfigStore and type(ConfigStore.ResetToDefaults) == "function" then
+						ok, msg = ConfigStore.ResetToDefaults()
+					end
+					if Window and type(Window.Notify) == "function" then
+						pcall(Window.Notify, Window, {
+							Title = ok and "รีเซ็ต Config สำเร็จ" or "รีเซ็ต Config ล้มเหลว",
+							Description = tostring(msg),
+							Lifetime = 6,
+						})
+					end
+				end))
+			end,
 		})
 		secPerf = mRight:AddSection({ Title = "Graphics & FPS" })
 		secPerf:AddToggle({
